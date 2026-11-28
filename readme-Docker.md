@@ -95,6 +95,10 @@ Before restoring over an existing local site, save a database dump. If a
 restore fails partway, keep the volumes and do not run
 `docker compose down -v` while recovering.
 
+Record each restore in `docker/restore-log.md`. It includes the
+2026-11-28 restore, which had to raise WPvivid's timeout and size limits,
+and an earlier attempt that damaged the live site.
+
 1. The backup source is the dev site, <https://dev.shoalsaa.org>
    (test.shoalsaa.org was retired on 27 November 2026). Do not back up the
    live site's database or uploads for local use.

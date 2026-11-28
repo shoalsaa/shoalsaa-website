@@ -18,5 +18,6 @@ Elsewhere in the repository:
 - `local-model/build-brief.md` and `local-model/prompt-chunking.md` — building
   the plugin with a local model.
 - `docker/README.md` — Stage 1 plugin testing on the local Docker site;
-  `readme-Docker.md` — running, managing and restoring that site.
+  `readme-Docker.md` — running, managing and restoring that site;
+  `docker/restore-log.md` — dated record of each restore.
 - `tests/README.md` — unit tests, the two test stages, and CI.

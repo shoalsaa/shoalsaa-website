@@ -61,7 +61,7 @@ This is Stage 1 of the testing plan. Complete it before Stage 2 on
    reports.
 4. Verify message delivery in Mailpit, report structure and local origin
    URL. Check scheduling, the failed-backup notification, disabled-schedule
-   warning, and unavailable-data behavior.
+   warning, and unavailable-data behavior. 
 
 ## Notes
 
