@@ -59,9 +59,9 @@ Every item below is data the reports are expected to contain is read from inside
 | Burst usage (visitors, pageviews, sessions, top pages, date range) | Burst's own database tables or REST endpoints — TO BE VERIFIED on the test site | Burst 3.7.5. Exact period (e.g. 16 Oct–15 Nov 2026: 354 visitors, 902 pageviews, 570 sessions) comes from the Burst statistics page today; the plugin must find the same data at its source. Do not assume table names — confirm during the build. |
 | WPvivid backup status (version, schedule, last/next backup, last result) | WPvivid's stored options — TO BE VERIFIED on the test site <https://dev.shoalsaa.org>. | WPvivid 0.9.140. Backup Schedule is Enabled; server time, recurrence, last backup 13 Nov 2026 14:50 (Succeeded), and next backup Monday 30 Nov 2026 00:02 are included in both reports without archive or restore verification. A failed last result is prominent notification in the daily report and remains in the monthly report. A disabled schedule is labeled WARNING in both reports. Confirm the option names during the build. |
 | Changes since last report (version moves, plugins added/removed) | Two plugin-kept snapshots (WordPress options): a daily snapshot and a monthly snapshot | The daily report diffs against the daily snapshot, then replaces it. The monthly report diffs against the monthly snapshot (saved by the previous monthly report), then replaces it; the daily run never touches the monthly snapshot, so the monthly diff covers the whole month. When a snapshot does not exist yet (first run), the report says no earlier snapshot was available and saves the baseline. A manual (admin-button) run uses the same snapshot as its scheduled report. This replaces the external changes log for version changes. |
-| Cloudflare usage | App for Cloudflare stored authentication and Cloudflare GraphQL API | Reuse the same WordPress-hosted credentials and zone/hostname lookup used by App for Cloudflare: bearer token at `cloudflareAuth.token`, or email/API-key fallback. Query `GetZoneAnalytics` with the exact reporting period and include unique visitors, requests, cached requests/bytes, bytes, threats, and period dates. If credentials or the API cannot be reached, report Cloudflare as not checked rather than inventing values. |
+| Cloudflare usage | App for Cloudflare stored snapshots (Unique visitors, Total requests, Percent cached, Data served, Data Cached, Threats) in the Wordpress database. | Summed over the daily Cloudflare Snapshots since the last report, of the number of days available since the start of the curren month. |
 
-## 5. Scheduling
+## 5.Scheduling
 
  WP-Cron email from the plugin itself. The plugin should register its own WP-Cron events and email the report with wp_mail (Post SMTP is already installed and handles delivery). Three caveats, all already accepted in principle:
 
@@ -81,7 +81,7 @@ Every item below is data the reports are expected to contain is read from inside
 
 ## 7. Security and succession
 
-- Read-only by design. The plugin never changes site content, settings, users, themes, or other plugins, and never installs, updates, or activates anything. Its only writes are to its own data: its WordPress options (the daily and monthly inventory snapshots, its version, and its settings such as the recipient address) and its own WP-Cron events.
+- Read-only by design. The plugin never changes any site content, settings, users, themes, or other plugins, and never installs, updates, or activates anything. Its only writes are to its own data: its WordPress options (the daily and monthly inventory snapshots, its version, and its settings such as the recipient address, scheduled execution times) and its own WP-Cron events.
 
 - No secrets in code. The plugin ships with no passwords, keys, or tokens.
 
@@ -168,5 +168,3 @@ All checked 15 November 2026 unless dated otherwise. Nothing here is assumed.
 - Former test site: <https://test.shoalsaa.org>, replaced by dev on 27 November 2026.
 
 - Live site: <https://www.shoalsaa.org>.
-
-- Website succession plan: its own repository (Website-succession-plan), not this one.
