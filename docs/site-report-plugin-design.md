@@ -63,7 +63,7 @@ Every item below is data the reports are expected to contain is read from inside
 
 ## 5.Scheduling
 
- WP-Cron email from the plugin itself. The plugin should register its own WP-Cron events and email the report with wp_mail (Post SMTP is already installed and handles delivery). Three caveats, all already accepted in principle:
+WP-Cron email from the plugin itself. The plugin should register its own WP-Cron events and email the report with wp_mail (Post SMTP is already installed and handles delivery). Three caveats, all already accepted in principle:
 
 - By default, WordPress checks for due WP-Cron events during site requests, so a report event may run late—often after the next request. More reliable timing requires a server or hosting cron.
 
