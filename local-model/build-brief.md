@@ -51,36 +51,27 @@ rather than relying on chat memory.
 
 ## Verified data sources (already researched — do not re-research)
 
-Checked 17 November 2026 against the public plugin sources
-(Burst Statistics 3.7.5, WPvivid Backup 0.9.140):
+Use design Appendix C, "Data sources: verified storage and implementation
+design". It was checked on 2 December 2026 against the installed plugin code
+and the restored live data, and it replaces the 17 November notes that used
+to be here. In short:
 
-- **Burst usage.** Raw hits live in `{prefix}burst_statistics` (one row
-  per hit, updated by `update_statistic()` in
-  `includes/Frontend/Tracking/class-tracking.php`). Visitors, pageviews
-  and sessions for a date range are COMPUTED, not stored — Burst's own
-  query builder in `includes/Admin/Statistics/class-statistics-data.php`
-  aggregates with `date_range($start, $end)`. Do not hand-roll SQL against
-  the table assuming a schema: use Burst's statistics query path, and
-  check the result against the Burst statistics page figure for figure.
-  Supporting tables: `burst_sessions`, `burst_daily`, `burst_page_urls`.
-- **WPvivid schedule.** `get_option('wpvivid_schedule_setting')` gives the
-  `backup` sub-array (`backup_files`, `local`, `remote`, `ismerge`,
-  `lock`). Enabled / recurrence / next backup are derived live:
-  `WPvivid_Schedule::get_schedule_ex()` in
-  `includes/class-wpvivid-schedule.php` uses
-  `wp_get_schedule(WPVIVID_MAIN_SCHEDULE_EVENT)` and
-  `wp_next_scheduled(WPVIVID_MAIN_SCHEDULE_EVENT)`. Call
-  `WPvivid_Schedule::get_schedule()` if the class is loaded, or replicate
-  those two calls.
-- **WPvivid backup list.** `get_option('wpvivid_backup_list')`, entries
-  keyed by id, each with `type` (Manual / Cron / Migration / Upload /
-  Rollback), `create_time`, and files with `size`. Whether each entry
-  carries its own result status needs a live check against the WPvivid
-  page — if it does not, say so rather than guessing.
-- **WPvivid status scope.** “Backup status” means the Backup and Restore
-  tab summary: enabled schedule, recurrence, server time, last backup
-  (time and result), and next backup. It does not mean opening, validating,
-  or restoring a backup archive.
+- **Cloudflare (C.1).** App for Cloudflare stores no analytics in WordPress.
+  Read only its `app_for_cf` option (`cfZoneId`, `cloudflareAuth.token`, or
+  `email` + `api_key`), then make one read-only `wp_remote_post()` GraphQL
+  request to Cloudflare for the period's daily rows
+  (`httpRequests1dGroups`). Sum the daily figures, but take unique visitors
+  from the period total. Do not call App for Cloudflare's classes.
+- **Burst (C.2).** Use `\Burst\Admin\Statistics\Statistics_Data::get_data()`
+  and `get_datatables_data()`, guarded by `class_exists()` and
+  `method_exists()`. Write no SQL against Burst tables and add no SQL
+  fallback. There is no `burst_daily` table.
+- **WPvivid (C.3).** Schedule: WP-Cron event `wpvivid_main_schedule_event`
+  plus option `wpvivid_schedule_setting`. Last backup: row
+  `wpvivid_last_msg` in WPvivid's own table `{base_prefix}wpvivid_options`,
+  with `wp_options` as the fallback. History: option
+  `wpvivid_backup_reports`. Never call `WPvivid_Option::get_option()`,
+  because it can create a table.
 
 ## Shared constraints (every chunk)
 
@@ -121,32 +112,32 @@ snapshot and then replaces it; the monthly report diffs against the monthly
 snapshot and then replaces it. The daily run must never overwrite the
 monthly snapshot, so the monthly report shows changes from the prior month,
 not the prior day. If a snapshot does not exist yet, say so in the report
-and save the baseline. Report version moves and plugins added or removed. Content-edit
+and save the baseline. Report version moves and plugins added or removed. Store `site_url` and `taken_at` in each
+snapshot; a snapshot whose `site_url` differs from `home_url()` was copied
+by a DreamHost import and is treated as missing (design C.5). Content-edit
 tracking is out of scope.
 
 **Chunk 2 — backup status.** Collect WPvivid version, schedule (enabled,
-recurrence, next backup), last backup (time, type), and last result.
-Use the verified WPvivid sources above. Include the same schedule-status
+recurrence, next backup), last backup (time) and last result, following
+design C.3, including its last-result table (a stalled `running` backup
+counts as failed). Include the same schedule-status
 fields in both the daily and monthly emails. If the last backup failed,
 make it prominent notification in the daily email and retain it in the
 monthly email. If Schedule Status is not Enabled, add a WARNING in both
 emails. Report only the displayed schedule fields; do not validate or
 restore backup archives.
 
-**Chunk 3 — usage statistics.** Collect Burst visitors, pageviews, sessions,
-and the requested/reporting date range using Burst's statistics query path.
-Do not hand-roll queries against raw Burst hit tables. App for Cloudflare
-reads Cloudflare analytics through its GraphQL `GetZoneAnalytics` query.
-Reuse the same WordPress-hosted authentication pattern: bearer token from
-`cloudflareAuth.token`, falling back to `cloudflareAuth.email` and
-`cloudflareAuth.api_key`. Resolve the zone ID for the origin hostname and
-query the exact reporting period. The reporting period runs from the
-previous monthly report's run up to the morning of this run (first run:
-from 00:00 on the first day of that month); use the same period for Burst.
-If a source can only return a rolling window, report that window's dates
-and say it is not the exact period. Include visitors/uniques, requests,
-cached bytes/requests, total bytes, threats, and period dates. If the
-credentials or API cannot be reached, state that Cloudflare was not checked.
+**Chunk 3 — usage statistics.** Collect Burst visitors, pageviews,
+sessions and the top 10 pages for the reporting period through Burst's own
+query class (design C.2). Collect Cloudflare figures for the same period
+with one GraphQL request, using App for Cloudflare's stored zone ID and
+token (design C.1): unique visitors, total requests, percent cached, data
+served, data cached, threats, and how many days were returned out of how
+many. The reporting period is whole days in the site time zone, from the
+date of the previous monthly run through the day before this run (first
+run: from the 1st of the month), as set out in design C.4. If a source,
+credential or API cannot be reached, report it as not checked, with the
+reason.
 
 **Chunk 4 — daily email and sending.** Assemble the daily plain-text
 inventory email: origin URL at the top, inventory, changes since the daily
@@ -159,8 +150,8 @@ used by both reports: send to the configurable recipient with `wp_mail`
 and send it with the Chunk 4 sending code. Include origin URL at the top,
 reporting period,
 inventory, changes, updates, the exact same WPvivid backup status fields
-used in the daily email, Burst figures, and monthly Cloudflare figures obtained through App for Cloudflare's
-GraphQL zone-analytics path. When Cloudflare cannot be reached, state
+used in the daily email, Burst figures, and the monthly Cloudflare figures
+from Chunk 3 (design C.1). When Cloudflare cannot be reached, state
 plainly that it was not checked instead of inventing or repeating an old
 number.
 
