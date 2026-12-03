@@ -1,5 +1,21 @@
 # Project history
 
+## 2026-12-02
+
+- Rob changed design §4 so that monthly Cloudflare figures are summed from
+  daily figures, and clarified "read-only" in §7 to include the plugin's
+  scheduled-time settings.
+- Code review of App for Cloudflare 1.10.1.2, Burst Statistics 3.7.5 and
+  WPvivid 0.9.140, checked against the local restore of live data. The
+  verified storage and the implementation design for all three sources are
+  now design Appendix C. Main finding: App for Cloudflare keeps no
+  statistics in WordPress, so the daily figures are read from Cloudflare's
+  own daily records with App for Cloudflare's stored token (pending Rob's
+  confirmation). Burst figures come from Burst's own query class, which
+  reproduced the recorded 15 Nov widget figures exactly. WPvivid's last
+  backup result lives in its own `wpvivid_options` table. The build brief
+  has been updated to match. Findings are logged in `docs/claude-status.md`.
+
 ## 2026-11-27
 
 - Folded the nested `shoalsaa-website/` folder into the top level and
