@@ -40,7 +40,9 @@ PDFs or attachments, and any writes outside its own options and cron events
 
 Rob works from two Windows machines (desktop `D:\Github_projects\shoalsaa-website`,
 laptop `C:\GitHub\shoalsaa-website`). Give commands for PowerShell, run from the
-repository root. Pull before starting work on either machine.
+repository root. Pull before starting work on either machine. The local Docker
+site (with the restored copy) is on the desktop only; the laptop has no Docker,
+so Stage 1 and anything needing the local site happen on the desktop.
 
 ## Local WordPress (Docker)
 

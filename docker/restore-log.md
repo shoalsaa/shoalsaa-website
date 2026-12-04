@@ -94,8 +94,9 @@ The restored site showed the home page, but every other page gave an Apache
   Fix: deleted the option and the cached CSS. Kadence rebuilt them with
   local URLs on the next page load.
 
-Add these three fixes to the restore procedure in `readme-Docker.md`. A
-restore from live or dev will bring the same problems.
+A restore from live or dev will bring the same problems. *4 December 2026:
+these three fixes are now step 8 of the restore procedure in
+`readme-Docker.md`.*
 
 ### Checks still to do on this restored copy
 
@@ -110,14 +111,25 @@ else on it:
       storage came across in the restore and none is configured.* The live remote storage settings came across in the
       restore. A local schedule could upload to live's storage, or remove
       live's backups when it applies its retention limit.
-- [ ] Modern Events Calendar booking and reminder emails, and any other
-      plugin cron jobs, are captured by Mailpit or turned off.
+- [x] Modern Events Calendar booking and reminder emails are not a risk.
+      *4 December 2026: MEC booking is not used and sends no email; the site
+      uses MEC only for its event displays.*
+- [ ] Other plugin cron jobs are reviewed. A cron job probably refreshes the
+      upcoming-events list in the home page's left panel; leave it running so
+      the local display stays current. List all scheduled events (Tools →
+      Cron Events with WP Crontrol, or `wp cron event list`) and check that
+      none sends email outside Mailpit or calls an external service.
 - [x] Automatic updates are turned off for WordPress and all plugins (see
       step 5 of the procedure).
       *Done 2026-11-28: Updates manager plugin installed; WordPress core,
       themes and all plugins set to Manual.*
 - [ ] Production URLs have been replaced with `http://localhost:8080` (see
       step 7 of the procedure).
+      *4 December 2026: believed done; confirm on the desktop machine. In
+      WP Admin, Settings → General should show `http://localhost:8080` for
+      both addresses, and a database search for `shoalsaa.org` (for example
+      with Better Search Replace in dry-run mode) should find nothing that
+      still needs changing.*
 - [x] The local backup has been downloaded to `local-backups\wpvivid\`. It
       includes WPIDE and the local Site Title, so **never** restore it to
       dev or live.
