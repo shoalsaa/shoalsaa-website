@@ -126,7 +126,31 @@ and an earlier attempt that damaged the live site.
    `http://localhost:8080`. Update `home` and `siteurl` to that URL as well.
    Avoid raw SQL string replacement because serialized values can be
    corrupted.
-8. Clear caches and test the homepage, admin login, media, plugin pages,
+8. Fix what URL replacement misses. WPvivid replaces URLs but not server
+   paths or missing files, and the 2026-11-28 restore needed all three of
+   these fixes (see `docker/restore-log.md`):
+   - **Rewrite rules.** The restore may leave only `.htaccess_old`, so
+     every page except the home page gives an Apache "404 Not Found". Go
+     to **Settings → Permalinks** and click **Save Changes**, which writes
+     a fresh `.htaccess` in `/var/www/html`.
+   - **Upload folder.** If **Settings → Media** shows a "Store uploads in
+     this folder" path starting with `/home/dh_`, clear the field and save,
+     so WordPress uses `wp-content/uploads`. If the field is not shown,
+     open `http://localhost:8080/wp-admin/options.php`, empty
+     `upload_path`, and save.
+   - **Theme font cache.** Kadence caches Google Fonts with server paths
+     from the source site, so fonts such as Montserrat give 404s. Delete
+     the `downloaded_font_files` option and the cached CSS files in
+     `wp-content/fonts`. Kadence rebuilds them with local URLs on the next
+     page load. `options.php` cannot delete an option, so use the MySQL
+     client in the `db` container (this assumes the default `wp_` table
+     prefix):
+
+     ```powershell
+     "DELETE FROM wp_options WHERE option_name = 'downloaded_font_files';" | docker compose exec -T db sh -c 'mysql -u$MYSQL_USER -p$MYSQL_PASSWORD $MYSQL_DATABASE'
+     docker compose exec wordpress sh -c 'rm -f /var/www/html/wp-content/fonts/*.css'
+     ```
+9. Clear caches and test the homepage, admin login, media, plugin pages,
    permalinks, and email delivery.
 
 The Compose `WP_HOME` and `WP_SITEURL` settings force WordPress to use the
