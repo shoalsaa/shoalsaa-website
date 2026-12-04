@@ -6,6 +6,25 @@ were at the commit named in the entry.
 
 ---
 
+## Session: 2026-12-04 (America/Chicago)
+
+Found while building the plugin skeleton on `feature/site-report-skeleton`.
+
+- **Design §5 vs. itself (scheduling).** §5 says the plugin "registers a
+  custom interval" for the monthly check, and also that runs must not shift
+  by an hour when daylight saving time starts or ends. A recurring interval
+  is a fixed number of seconds, so it shifts at each change. The skeleton
+  meets the time requirement instead: each event is a single event that
+  schedules its next run from the local clock, and no custom interval is
+  registered. `local-model/build-brief.md` chunk 0 repeats the
+  custom-interval wording. Recommendation: reword §5 to "schedules each next
+  run at the local time".
+- **Build brief chunk 0 vs. design §5.** The brief says activation "does
+  nothing but record the version"; the skeleton also schedules its own cron
+  events at activation, which §7 allows.
+
+---
+
 ## Session: 2026-11-27 12:37 CST (UTC−06:00)
 
 Reviewed at commit `945f197` on `main` (clean working tree). All 31 tracked

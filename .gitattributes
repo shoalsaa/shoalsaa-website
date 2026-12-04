@@ -1,2 +1,4 @@
 # Keep POSIX shell scripts runnable in Linux containers on Windows checkouts.
 *.sh text eol=lf
+# WordPress Coding Standards requires LF line endings in PHP files.
+*.php text eol=lf

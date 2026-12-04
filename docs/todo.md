@@ -1,5 +1,15 @@
 # TODO
 
+## Build the plugin
+
+- Stage 1 the 0.1.0 skeleton on the desktop's Docker site
+  (`site-report-plugin/readme.txt`, Testing), from branch
+  `feature/site-report-skeleton`, before merging.
+- Next chunks (`local-model/build-brief.md`): inventory and changes,
+  backup status, usage statistics, then the full daily and monthly emails.
+- Decide whether to reword design §5's "custom interval" (see
+  `docs/claude-status.md`, 4 December 2026).
+
 ## Verify Cloudflare access
 
 - Decided: the monthly report is a plain email, and this build reads zone

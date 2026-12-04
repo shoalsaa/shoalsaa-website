@@ -1,5 +1,24 @@
 # Project history
 
+## 2026-12-04
+
+- PR #11: post-restore fixes (permalinks, `upload_path`, Kadence font cache)
+  added as step 8 of the restore procedure in `readme-Docker.md`. MEC
+  booking is not used and sends no email.
+- Plugin skeleton, version 0.1.0 (build-brief chunk 0), on branch
+  `feature/site-report-skeleton`. Decisions:
+  - Each report is a single WP-Cron event that schedules its own next run
+    from the local clock (08:00 daily, 07:00 Sunday), instead of a
+    recurring 24-hour or custom 7-day interval. A fixed interval drifts by
+    an hour at each daylight saving change, which design §5 rules out.
+    The next run is scheduled before the report is built, and an `init`
+    check reschedules a missing event.
+  - Activation records the version and schedules both events; deactivation
+    removes them; `uninstall.php` removes the plugin's options.
+  - The manual buttons are on Tools → Site Report (`manage_options`).
+  - Until the report sections are built, each email holds only the origin
+    URL, report name and time, so Stage 1 can test scheduling and delivery.
+
 ## 2026-11-27
 
 - Folded the nested `shoalsaa-website/` folder into the top level and
