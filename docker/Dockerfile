@@ -16,6 +16,13 @@ RUN apt-get update \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
+# WordPress calls itself at its site URL (http://localhost:8080) for loopback,
+# REST API and WP-Cron requests. Inside the container, localhost is the container
+# itself, so Apache also listens on 8080 to answer those calls. The browser still
+# reaches the site through the published port mapping 8080:80.
+RUN sed -i 's/^Listen 80$/Listen 80\nListen 8080/' /etc/apache2/ports.conf \
+    && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:80 *:8080>/' /etc/apache2/sites-available/000-default.conf
+
 COPY --from=wordpress_source --chown=www-data:www-data /usr/src/wordpress/ /var/www/html/
 COPY php.ini /usr/local/etc/php/conf.d/wordpress-upload.ini
 COPY wp-config.php /usr/local/etc/wordpress/wp-config.php

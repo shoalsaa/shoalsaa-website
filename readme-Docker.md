@@ -100,7 +100,8 @@ Record each restore in `docker/restore-log.md`. It includes the
 and an earlier attempt that damaged the live site.
 
 1. The backup source is the dev site, <https://dev.shoalsaa.org>
-   (test.shoalsaa.org was retired on 27 November 2026). Do not back up the
+   (test.shoalsaa.org stays in use for small site changes but is not a
+   restore source). Do not back up the
    live site's database or uploads for local use.
 2. Start the stack and install WPvivid in the local WordPress instance if
    the import workflow requires it.

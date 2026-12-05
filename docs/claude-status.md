@@ -23,6 +23,46 @@ Found while building the plugin skeleton on `feature/site-report-skeleton`.
   nothing but record the version"; the skeleton also schedules its own cron
   events at activation, which §7 allows.
 
+## Session: 2026-12-02 evening CST (UTC−06:00)
+
+Reviewed at commit `b29ba85` on `main` (clean working tree): Rob's changes
+to `docs/site-report-plugin-design.md` in commits `a23c086` and `b29ba85`.
+Then read the installed code of App for Cloudflare 1.10.1.2, Burst
+Statistics 3.7.5 and WPvivid Backup 0.9.140 from the local Docker site, and
+ran read-only queries against its restored live data (28 Nov 2026). The
+resulting implementation design is design-doc Appendix C.
+
+### Findings
+
+| # | Where | Finding | Status |
+| --- | --- | --- | --- |
+| M1 | Design §4, Cloudflare row (Rob, `a23c086`) | It says Cloudflare figures come from "App for Cloudflare stored snapshots … in the WordPress database". App for Cloudflare stores no analytics in WordPress: its widget queries Cloudflare's GraphQL API live on every load, and nothing is saved (code and database both checked). The daily figures exist only at Cloudflare, as `httpRequests1dGroups`. | Row rewritten to read Cloudflare's daily records using App for Cloudflare's stored token (Appendix C.1, Option A). Rob confirmed Option A on 2 Dec 2026. |
+| M2 | Design §4, Cloudflare row vs §1 "Reporting period" | The row said "since the start of the current month"; §1 says from the previous monthly run. | §1 wins. The concrete whole-day rule is in C.4 and referenced from §1. |
+| M3 | Design §4 | Summing daily unique visitors overcounts (one visitor on two days counts twice). | C.1 takes unique visitors from Cloudflare's period total, as App for Cloudflare does. |
+| M4 | Build brief, "Verified data sources" | It names a `burst_daily` table, which does not exist in Burst 3.7.5. Its Cloudflare text still assumed a live GraphQL period query. | Replaced with a summary that points to Appendix C. Chunks 2, 3 and 5 updated. |
+| M5 | Design §4 / Appendix A, WPvivid times | The recorded times (13 Nov 14:50, 30 Nov 00:02) are UTC: WPvivid displays times with `gmdate()`. Site time is 6 hours earlier. | Labelled UTC. The reports show site time with UTC in brackets (C.3). |
+| M6 | WPvivid storage | `wpvivid_last_msg` now lives in WPvivid's own table `{base_prefix}wpvivid_options`, not in `wp_options`. WPvivid's reader (`WPvivid_Option::ensure_table()`) can run `CREATE TABLE`, so calling it would break design §7's read-only rule. | C.3 reads the row with a plain `SELECT` and forbids the WPvivid reader. |
+| M7 | WPvivid display | WPvivid shows a stalled `running` backup as "Succeeded". The restored local copy has one. | The report treats a `running` status with no activity for 2 hours or more as FAILED. This is a deliberate difference from WPvivid's screen, noted for Stage 2. |
+| M8 | Design §5 | "Three caveats" but four bullets; the heading lost its space ("5.Scheduling") in `a23c086`. | Fixed. |
+| M9 | Design §8, Stage 2 item 3 | It still described the old GraphQL credential check. | Reworded to match C.1. |
+| M10 | Design C.1, Cloudflare scope | Zone figures include every proxied hostname. Public DNS shows `shoalsaa.org`, www, dev and test all proxied, Test is still in use for small changes (Rob, 2 Dec), so it reports too. | Recorded in C.1, §1, §4 and Appendix B. Todo: how the plugin reaches test, since deploy targets only dev and live. |
+| M11 | Design §4 snapshots | Test and dev are refreshed from www with DreamHost's import (Rob, 2 Dec), which copies the plugin's snapshots, settings and files from live. Without a check, the first report after an import would show live-vs-test differences as changes. | Design C.5 added: snapshots record `site_url`, and a copied snapshot is treated as missing. Build brief chunk 1 and todo updated. |
+
+### Verified figures (local restore of live data)
+
+- Burst through `Statistics_Data::get_data()`, 16 Oct–14 Nov 2026: 346
+  visitors and 897 pageviews, the same as the "Last 30 days" widget
+  recorded on 15 Nov. Hand-written SQL gave 1–3% more, so the design allows
+  no SQL fallback.
+- WPvivid backup history: the last live backups were 11 Nov and 13 Nov 2026
+  (Succeeded). The local schedule is disabled on purpose (restore log).
+
+### Are the build instructions clear?
+
+Yes. Rob confirmed Cloudflare Option A on 2 Dec 2026, so the design doc
+and the build brief are consistent and specific enough to build chunks
+0–6 without further research.
+
 ---
 
 ## Session: 2026-11-27 12:37 CST (UTC−06:00)
