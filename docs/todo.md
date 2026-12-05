@@ -11,8 +11,17 @@
   `wpvivid_last_msg` id (kept in WPvivid's own table). Local copy has the
   schedule disabled; verify the enabled schedule, recurrence and next
   backup against the WPvivid page on dev (Stage 2).
-- Next chunks (`local-model/build-brief.md`): usage statistics, then the full
-  daily and monthly emails.
+- Chunk 3 (usage) built as 0.4.0, 5 December 2026. Burst figures come from
+  `Statistics_Data` after `Metric_Bootstrap::init()` (without it, only
+  visitors are returned outside wp-admin). Top pages included (design §4).
+  Compare a custom range with the Burst statistics page on dev (Stage 2).
+- Design §4's Cloudflare row says the report sums daily snapshots stored by
+  App for Cloudflare; App for Cloudflare 1.10.1.2 stores none (only the
+  `app_for_cf` settings option), so the build queries GraphQL as decided
+  below. Decide whether to reword that row.
+- Next chunks (`local-model/build-brief.md`): review the full daily and
+  monthly emails against design §1 and §6 (Chunks 4 and 5 are largely
+  covered by the work above), then Stage 2 on dev.
 - Decide whether to reword design §5's "custom interval" (see
   `docs/claude-status.md`, 4 December 2026).
 
@@ -21,8 +30,9 @@
 - Decided: the monthly report is a plain email, and this build reads zone
   analytics through the App for Cloudflare authentication and GraphQL
   pattern (`cloudflareAuth.token`, with email/API-key fallback).
-- Verify the live token permissions and zone ID, then compare GraphQL totals
-  for an exact period against the Cloudflare dashboard.
+- Verified 5 December 2026 from the local copy: the stored token reads zone
+  analytics for shoalsaa.org (zone `7b31a370…`). Still to do: compare the
+  GraphQL totals for an exact period against the Cloudflare dashboard.
 
 ## Confirm report data and behavior
 

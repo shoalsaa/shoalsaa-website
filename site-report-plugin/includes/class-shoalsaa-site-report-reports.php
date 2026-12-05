@@ -9,10 +9,11 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Report assembly. Each report starts with the origin site URL and the time
- * it was generated, then any alerts (a failed last backup, a disabled
- * backup schedule), the inventory, the changes since that report's own
- * snapshot, the pending updates and the WPvivid backup status. Usage
- * statistics are added in a later version.
+ * it was generated. The monthly report then gives its reporting period.
+ * Both continue with any alerts (a failed last backup, a disabled backup
+ * schedule); the monthly report adds the Burst and Cloudflare usage; both
+ * end with the inventory, the changes since that report's own snapshot, the
+ * pending updates and the WPvivid backup status.
  */
 class ShoalsAA_Site_Report_Reports {
 
@@ -40,7 +41,8 @@ class ShoalsAA_Site_Report_Reports {
 	 * Builds one report for this site and sends it. The report's snapshot is
 	 * replaced only after the email is accepted, so a failed send does not
 	 * lose the changes it should have reported. A manual run uses the same
-	 * snapshot as the scheduled report (design §4).
+	 * snapshot as the scheduled report (design §4). Only a scheduled monthly
+	 * report moves the start of the next reporting period.
 	 *
 	 * @param string $kind   'daily' or 'monthly'.
 	 * @param string $title  Report title.
@@ -59,16 +61,26 @@ class ShoalsAA_Site_Report_Reports {
 			$since   = ( new DateTimeImmutable( '@' . $snapshot['taken_at'] ) )->setTimezone( $now->getTimezone() );
 		}
 
-		$backup = ShoalsAA_Site_Report_Backup::collect();
+		$backup   = ShoalsAA_Site_Report_Backup::collect();
+		$sections = array();
 
-		$sections = array(
-			self::format_alerts( ShoalsAA_Site_Report_Backup::alerts( $backup ) ),
-			ShoalsAA_Site_Report_Inventory::format_inventory( $inventory ),
-			ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since ),
-			ShoalsAA_Site_Report_Inventory::format_updates( $inventory['updates'] ),
-			ShoalsAA_Site_Report_Backup::format( $backup, $now->getTimezone() ),
-			self::not_yet_included( $kind ),
-		);
+		if ( 'monthly' === $kind ) {
+			$period     = ShoalsAA_Site_Report_Usage::period( $now, ShoalsAA_Site_Report_Usage::stored_period_start() );
+			$sections[] = ShoalsAA_Site_Report_Usage::format_period( $period, $manual );
+		}
+
+		$sections[] = self::format_alerts( ShoalsAA_Site_Report_Backup::alerts( $backup ) );
+
+		if ( 'monthly' === $kind ) {
+			$burst      = $period['empty'] ? array() : ShoalsAA_Site_Report_Usage::collect_burst( $period );
+			$cloudflare = $period['empty'] ? array() : ShoalsAA_Site_Report_Usage::collect_cloudflare( $period );
+			$sections[] = ShoalsAA_Site_Report_Usage::format( $period, $burst, $cloudflare );
+		}
+
+		$sections[] = ShoalsAA_Site_Report_Inventory::format_inventory( $inventory );
+		$sections[] = ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since );
+		$sections[] = ShoalsAA_Site_Report_Inventory::format_updates( $inventory['updates'] );
+		$sections[] = ShoalsAA_Site_Report_Backup::format( $backup, $now->getTimezone() );
 
 		$site_url = $inventory['site_url'];
 		$body     = self::build_body( $title, $site_url, $now, $manual, $sections );
@@ -76,6 +88,10 @@ class ShoalsAA_Site_Report_Reports {
 
 		if ( $sent ) {
 			ShoalsAA_Site_Report_Snapshots::save( $kind, $inventory, $now->getTimestamp() );
+
+			if ( 'monthly' === $kind && ! $manual ) {
+				ShoalsAA_Site_Report_Usage::advance_period( $now );
+			}
 		}
 
 		return $sent;
@@ -99,24 +115,6 @@ class ShoalsAA_Site_Report_Reports {
 		}
 
 		return $lines;
-	}
-
-	/**
-	 * Names the report sections still to be built, so their absence is not
-	 * read as "nothing to report".
-	 *
-	 * @param string $kind 'daily' or 'monthly'.
-	 * @return string[] Lines of text; empty when the report is complete.
-	 */
-	public static function not_yet_included( $kind ) {
-		if ( 'monthly' !== $kind ) {
-			return array();
-		}
-
-		return array(
-			'NOT YET IN THIS REPORT',
-			sprintf( 'The Burst and Cloudflare usage figures (plugin version %s; added in a later version).', SHOALSAA_SITE_REPORT_VERSION ),
-		);
 	}
 
 	/**

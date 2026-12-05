@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -34,8 +34,17 @@ Version 0.3.0 adds the WPvivid backup status to both reports: schedule
 (enabled, recurrence, next backup) and the last backup's time, type and
 result, in the site time zone. A failed last backup or a disabled schedule
 is flagged in an ATTENTION block at the top of both reports. Archives are
-never opened or verified. Usage figures for the monthly report come in a
-later version; the report says so.
+never opened or verified.
+
+Version 0.4.0 adds usage to the monthly report, for its reporting period:
+whole days in the site time zone, from the day of the previous scheduled
+monthly report to the end of the day before this one (the first run starts
+on the 1st of the month). Manual sends do not move the start of the period.
+Burst visitors, pageviews, sessions and top pages come from Burst's own
+statistics code. Cloudflare unique visitors, requests, cached share, data
+served and threats come from one read-only GraphQL query, using the
+credentials App for Cloudflare stores; Cloudflare counts whole days in UTC.
+A source that cannot be read is reported as not checked.
 
 == Installation ==
 
@@ -70,10 +79,17 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
 5. Compare the backup section with WPvivid Backup → Backup & Restore
    (WPvivid shows UTC; the report shows site time). A disabled schedule
    must appear as a WARNING at the top of both reports.
-6. Deactivate the plugin and check that both cron events are gone (for
+6. In the monthly report, compare the Burst figures with the Burst
+   statistics page set to the same custom date range, and the Cloudflare
+   figures with the Cloudflare dashboard for the same UTC days.
+7. Deactivate the plugin and check that both cron events are gone (for
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.4.0 =
+* Monthly report: reporting period, Burst usage and top pages, and
+  Cloudflare zone analytics through App for Cloudflare's credentials.
 
 = 0.3.0 =
 * WPvivid backup status in both reports, with an ATTENTION block for a

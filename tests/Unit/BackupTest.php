@@ -173,6 +173,5 @@ final class BackupTest extends TestCase
             $body
         );
         $this->assertSame([], ShoalsAA_Site_Report_Reports::format_alerts([]));
-        $this->assertSame([], ShoalsAA_Site_Report_Reports::not_yet_included('daily'));
     }
 }
