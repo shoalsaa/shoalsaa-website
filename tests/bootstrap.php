@@ -11,10 +11,12 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('SHOALSAA_SITE_REPORT_VERSION')) {
-    define('SHOALSAA_SITE_REPORT_VERSION', '0.1.0');
+    define('SHOALSAA_SITE_REPORT_VERSION', '0.2.0');
 }
 
 $includes = __DIR__ . '/../site-report-plugin/includes/';
 require_once $includes . 'class-shoalsaa-site-report-scheduler.php';
 require_once $includes . 'class-shoalsaa-site-report-mailer.php';
+require_once $includes . 'class-shoalsaa-site-report-inventory.php';
+require_once $includes . 'class-shoalsaa-site-report-snapshots.php';
 require_once $includes . 'class-shoalsaa-site-report-reports.php';

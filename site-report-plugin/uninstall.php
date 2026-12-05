@@ -9,5 +9,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 delete_option( 'shoalsaa_site_report_version' );
 delete_option( 'shoalsaa_site_report_recipient' );
+delete_option( 'shoalsaa_site_report_snapshot_daily' );
+delete_option( 'shoalsaa_site_report_snapshot_monthly' );
 wp_clear_scheduled_hook( 'shoalsaa_site_report_daily' );
 wp_clear_scheduled_hook( 'shoalsaa_site_report_monthly' );

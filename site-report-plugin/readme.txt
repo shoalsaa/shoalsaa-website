@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -24,9 +24,12 @@ The plugin is read-only: it writes only its own options and its own WP-Cron
 events. The build specification is docs/site-report-plugin-design.md in
 https://github.com/shoalsaa/shoalsaa-website.
 
-Version 0.1.0 is the skeleton: scheduling, the admin page and email
-delivery. The reports hold only their header (site URL and time) until the
-report sections are built.
+Version 0.2.0 adds the inventory to both reports: WordPress, PHP and MySQL
+versions, the theme, every plugin (version, active, auto-update) including
+must-use plugins, the changes since that report's own snapshot, and the
+pending updates WordPress last found. The daily and monthly reports keep
+separate snapshots, so the monthly changes cover the whole month. Backup
+status and usage figures come in later versions; each report says so.
 
 == Installation ==
 
@@ -50,11 +53,25 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    site time zone, and that the Sunday check says whether that Sunday is
    the last of the month.
 3. Click both buttons and check that both emails arrive in Mailpit
-   (http://localhost:8025), starting with the local site URL.
-4. Deactivate the plugin and check that both cron events are gone (for
+   (http://localhost:8025), starting with the local site URL. Compare the
+   inventory and pending updates with Plugins, Themes and Dashboard →
+   Updates.
+4. The first run of each report says no earlier snapshot was available.
+   Send it again: the changes section should say "None." Change something
+   (update or deactivate a plugin) and send the daily report: the change is
+   listed there, and the monthly report still compares with its own
+   snapshot.
+5. Deactivate the plugin and check that both cron events are gone (for
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.2.0 =
+* Inventory in both reports: versions, theme, plugins and must-use plugins,
+  and pending updates from WordPress's stored update check.
+* Daily and monthly snapshots in separate options; each report lists the
+  changes since its own snapshot and replaces it only after the email is
+  accepted.
 
 = 0.1.0 =
 * Skeleton: daily and Sunday WP-Cron events at local times, admin page
