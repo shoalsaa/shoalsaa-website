@@ -72,6 +72,16 @@ This is Stage 1 of the testing plan. Complete it before Stage 2 on
   files in `local-backups/` (git-ignored), never commit them, and point Post
   SMTP at Mailpit before any test run. Local figures are still not production
   figures.
+- WordPress calls itself at `http://localhost:8080` for loopback, REST API
+  and WP-Cron requests. Inside the container `localhost` is the container
+  itself, so the image has Apache listen on 8080 as well as 80
+  (`docker/Dockerfile`). Without it, Site Health reports critical REST API
+  and loopback errors and scheduled events do not run on their own.
+  Rebuild after pulling this change: `docker compose up -d --build`.
+- Expected Site Health items on a restored copy: "Background updates are not
+  working as expected" is deliberate (Webcraftic Updates Manager blocks all
+  updates on the district sites, including minor core updates), and the
+  no-HTTPS, caching and inactive plugin/theme notices are normal locally.
 - Stop with `docker compose down`. Add `-v` to wipe the database and start
   completely fresh: `docker compose down -v`. ASK for permission before doing this.
 - Nothing here talks to shoalsaa.org, dev.shoalsaa.org, or DreamHost directly.
