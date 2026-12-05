@@ -1,17 +1,29 @@
 # TODO
 
-## Verify Cloudflare access
+## Cloudflare verification
 
-- Decided: the monthly report is a plain email, and this build reads zone
-  analytics through the App for Cloudflare authentication and GraphQL
-  pattern (`cloudflareAuth.token`, with email/API-key fallback).
-- Verify the live token permissions and zone ID, then compare GraphQL totals
-  for an exact period against the Cloudflare dashboard.
+- Decided 2 December 2026: Option A (design Appendix C.1). The monthly run
+  reads Cloudflare's daily records for the period in one request and sums
+  them.
+- Stage 2: confirm the live token can read zone analytics, then compare the
+  report's Cloudflare figures for the reporting period with the Cloudflare
+  dashboard (C.1, "Stage 2 checks").
 
 ## Confirm report data and behavior
 
-- Verify WPvivid's option values and result fields on `dev.shoalsaa.org`
-  before relying on them.
+- Decide how the plugin reaches `test.shoalsaa.org`. The deploy workflow
+  (`docs/deploy.md`) targets only dev and live. Options: a third deploy
+  environment, or a manual upload of a release that has passed on dev.
+- After the first DreamHost import of www onto test or dev with the plugin
+  installed: check that the report names the target site's own URL, and
+  that it reports a copied snapshot as a new baseline (design C.5). On
+  dev, re-run the deploy workflow afterwards to restore the build under
+  test.
+
+- WPvivid and Burst sources were verified on the local restore of live data
+  on 2 December 2026 (design Appendix C.2 and C.3). Re-check them against
+  the admin screens on `dev.shoalsaa.org` in Stage 2. WPvivid's screens
+  show UTC times.
 - Confirm that the exact same WPvivid Backup Schedule fields appear in both
   reports. Test failed-last-backup notification and disabled-schedule
   WARNING behavior in the daily and monthly email bodies.
@@ -23,15 +35,33 @@
   the spec, and monthly usage covers an exact reporting period. The
   WordPress time zone is verified as America/Chicago on dev and live.
 
+## After-import script for test and dev
+
+- A DreamHost import of www onto test or dev overwrites everything: admin
+  users and passwords, site title, and every other setting. These are now
+  restored by hand. Write a WP-CLI script (for example
+  `scripts/after-import.sh test|dev`, outside `site-report-plugin/` so it
+  is never deployed) to run over SSH after each import:
+  - set the site title (`wp option update blogname ...`);
+  - reset the admin password, prompting for it so it is never stored
+    (`wp user update <admin> --prompt=user_pass`);
+  - discourage search engines (`wp option update blog_public 0`), because
+    live allows indexing and the import copies that;
+  - switch off the copied WPvivid backup schedule;
+  - on dev, re-run the deploy workflow to restore the plugin build under
+    test (design Appendix C.5).
+- Meanwhile, after each import check `blog_public` on test and dev by
+  hand (Settings → Reading → "Discourage search engines").
+
 ## Continue local Docker testing
 
 - Resolved: after removing the port-conflicting application and restarting
   Windows, the root Compose stack is running on port 8080. HTTP returned 200
   with the WordPress installation screen; this is a fresh local setup, not
   yet a restored dev-site backup.
-- Obtain a current WPvivid migration backup of `dev.shoalsaa.org` (the single
-  backup source for local restores; test.shoalsaa.org was retired on
-  27 November 2026) and place the working copy in
+p of `dev.shoalsaa.org` (the single
+  backup source for local restores; test.shoalsaa.org stays in use for small- Obtain a current WPvivid migration backu
+  changes but is not the restore source) and place the working copy in
   `local-backups/wpvivid/` at the repository root. This directory is
   Git-ignored; do not add, commit, or push any backup archive or its contents.
 - Restore the backup only into the local Docker site, then test the restored
