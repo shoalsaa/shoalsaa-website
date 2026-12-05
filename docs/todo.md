@@ -1,13 +1,24 @@
 # TODO
 
+## Build the plugin
+
+- Stage 1 of the 0.1.0 skeleton passed on the desktop's Docker site,
+  5 December 2026 (branch `feature/site-report-skeleton`).
+- Chunks 1-3 (inventory and changes, backup status, usage) built on the
+  same branch, 5 December 2026, then aligned with design Appendix C after
+  merging `main` (PR #9).
+- Decide whether to reword design §5's "custom interval" (see
+  `docs/claude-status.md`, 4 December 2026).
+
 ## Cloudflare verification
 
 - Decided 2 December 2026: Option A (design Appendix C.1). The monthly run
   reads Cloudflare's daily records for the period in one request and sums
   them.
-- Stage 2: confirm the live token can read zone analytics, then compare the
-  report's Cloudflare figures for the reporting period with the Cloudflare
-  dashboard (C.1, "Stage 2 checks").
+- 5 December 2026: from the local copy, the stored token reads zone
+  analytics for shoalsaa.org.
+- Stage 2: compare the report's Cloudflare figures for the reporting
+  period with the Cloudflare dashboard (C.1, "Stage 2 checks").
 
 ## Confirm report data and behavior
 
@@ -59,8 +70,8 @@
   Windows, the root Compose stack is running on port 8080. HTTP returned 200
   with the WordPress installation screen; this is a fresh local setup, not
   yet a restored dev-site backup.
-p of `dev.shoalsaa.org` (the single
-  backup source for local restores; test.shoalsaa.org stays in use for small- Obtain a current WPvivid migration backu
+- Obtain a current WPvivid migration backup of `dev.shoalsaa.org` (the single
+  backup source for local restores; test.shoalsaa.org stays in use for small
   changes but is not the restore source) and place the working copy in
   `local-backups/wpvivid/` at the repository root. This directory is
   Git-ignored; do not add, commit, or push any backup archive or its contents.

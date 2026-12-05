@@ -10,7 +10,8 @@ and email delivery itself:
 - Generate and email a monthly plain-text status summary, including usage
   statistics.
 
-The plugin is not built yet. Development and testing happen in the local
+The plugin is being built: version 0.1.0 is a skeleton with scheduling, an
+admin page and email delivery, but no report sections yet. Development and testing happen in the local
 Docker site first, then on <https://dev.shoalsaa.org>; nothing goes to the
 live site until it has been tested and approved.
 

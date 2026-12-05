@@ -13,8 +13,9 @@ itself. It holds:
 - Project docs (`docs/`), with the design in
   `docs/site-report-plugin-design.md`. That file is the build specification
   and wins over everything else, including `local-model/build-brief.md`.
-- The planned **site-report WordPress plugin** (`site-report-plugin/`). It is
-  not built yet: the folder holds only a README. The plugin sends a daily
+- The **site-report WordPress plugin** (`site-report-plugin/`). Version 0.1.0
+  is a skeleton (build-brief chunk 0): scheduling, the Tools → Site Report
+  admin page and email delivery; the report sections come next. It sends a daily
   inventory email and a monthly plain-text status report to
   webservant@shoalsaa.org via WP-Cron and `wp_mail` (Post SMTP).
 - A local Docker WordPress test stack, CI, and a DreamHost deploy workflow.
