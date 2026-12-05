@@ -9,9 +9,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Report assembly. Each report starts with the origin site URL and the time
- * it was generated, followed by the inventory, the changes since that
- * report's own snapshot, and the pending updates. Backup status and usage
- * statistics are added in later versions.
+ * it was generated, then any alerts (a failed last backup, a disabled
+ * backup schedule), the inventory, the changes since that report's own
+ * snapshot, the pending updates and the WPvivid backup status. Usage
+ * statistics are added in a later version.
  */
 class ShoalsAA_Site_Report_Reports {
 
@@ -58,10 +59,14 @@ class ShoalsAA_Site_Report_Reports {
 			$since   = ( new DateTimeImmutable( '@' . $snapshot['taken_at'] ) )->setTimezone( $now->getTimezone() );
 		}
 
+		$backup = ShoalsAA_Site_Report_Backup::collect();
+
 		$sections = array(
+			self::format_alerts( ShoalsAA_Site_Report_Backup::alerts( $backup ) ),
 			ShoalsAA_Site_Report_Inventory::format_inventory( $inventory ),
 			ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since ),
 			ShoalsAA_Site_Report_Inventory::format_updates( $inventory['updates'] ),
+			ShoalsAA_Site_Report_Backup::format( $backup, $now->getTimezone() ),
 			self::not_yet_included( $kind ),
 		);
 
@@ -77,20 +82,40 @@ class ShoalsAA_Site_Report_Reports {
 	}
 
 	/**
+	 * The alerts block, placed straight after the header so it is seen first.
+	 *
+	 * @param string[] $alerts One line per alert.
+	 * @return string[] Lines of text; empty when there are no alerts.
+	 */
+	public static function format_alerts( array $alerts ) {
+		if ( ! $alerts ) {
+			return array();
+		}
+
+		$lines = array( '*** ATTENTION ***' );
+
+		foreach ( $alerts as $alert ) {
+			$lines[] = $alert;
+		}
+
+		return $lines;
+	}
+
+	/**
 	 * Names the report sections still to be built, so their absence is not
 	 * read as "nothing to report".
 	 *
 	 * @param string $kind 'daily' or 'monthly'.
-	 * @return string[] Lines of text.
+	 * @return string[] Lines of text; empty when the report is complete.
 	 */
 	public static function not_yet_included( $kind ) {
-		$missing = 'monthly' === $kind
-			? 'WPvivid backup status and the Burst and Cloudflare usage figures'
-			: 'WPvivid backup status';
+		if ( 'monthly' !== $kind ) {
+			return array();
+		}
 
 		return array(
 			'NOT YET IN THIS REPORT',
-			sprintf( '%s (plugin version %s; added in a later version).', $missing, SHOALSAA_SITE_REPORT_VERSION ),
+			sprintf( 'The Burst and Cloudflare usage figures (plugin version %s; added in a later version).', SHOALSAA_SITE_REPORT_VERSION ),
 		);
 	}
 
@@ -114,7 +139,7 @@ class ShoalsAA_Site_Report_Reports {
 	/**
 	 * Plain-text body. The origin site URL comes first, so the recipient can
 	 * tell which site sent the report (design §1 and §6). Sections follow,
-	 * separated by blank lines.
+	 * separated by blank lines; empty sections are left out.
 	 *
 	 * @param string            $title    Report title.
 	 * @param string            $site_url Origin site URL.
@@ -135,6 +160,10 @@ class ShoalsAA_Site_Report_Reports {
 		}
 
 		foreach ( $sections as $section ) {
+			if ( ! $section ) {
+				continue;
+			}
+
 			$lines[] = '';
 			$lines   = array_merge( $lines, $section );
 		}

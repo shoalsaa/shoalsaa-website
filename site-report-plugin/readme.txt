@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -28,8 +28,14 @@ Version 0.2.0 adds the inventory to both reports: WordPress, PHP and MySQL
 versions, the theme, every plugin (version, active, auto-update) including
 must-use plugins, the changes since that report's own snapshot, and the
 pending updates WordPress last found. The daily and monthly reports keep
-separate snapshots, so the monthly changes cover the whole month. Backup
-status and usage figures come in later versions; each report says so.
+separate snapshots, so the monthly changes cover the whole month.
+
+Version 0.3.0 adds the WPvivid backup status to both reports: schedule
+(enabled, recurrence, next backup) and the last backup's time, type and
+result, in the site time zone. A failed last backup or a disabled schedule
+is flagged in an ATTENTION block at the top of both reports. Archives are
+never opened or verified. Usage figures for the monthly report come in a
+later version; the report says so.
 
 == Installation ==
 
@@ -61,10 +67,17 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    (update or deactivate a plugin) and send the daily report: the change is
    listed there, and the monthly report still compares with its own
    snapshot.
-5. Deactivate the plugin and check that both cron events are gone (for
+5. Compare the backup section with WPvivid Backup → Backup & Restore
+   (WPvivid shows UTC; the report shows site time). A disabled schedule
+   must appear as a WARNING at the top of both reports.
+6. Deactivate the plugin and check that both cron events are gone (for
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.3.0 =
+* WPvivid backup status in both reports, with an ATTENTION block for a
+  failed last backup or a disabled schedule.
 
 = 0.2.0 =
 * Inventory in both reports: versions, theme, plugins and must-use plugins,

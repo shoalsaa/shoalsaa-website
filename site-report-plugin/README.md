@@ -11,6 +11,7 @@ webservant has tested it on dev and approved it.
 | `includes/class-shoalsaa-site-report-reports.php` | Builds and sends both reports. |
 | `includes/class-shoalsaa-site-report-inventory.php` | Collects and formats the inventory and pending updates. |
 | `includes/class-shoalsaa-site-report-snapshots.php` | Daily and monthly snapshots; change detection. |
+| `includes/class-shoalsaa-site-report-backup.php` | WPvivid backup schedule status and alerts. |
 | `includes/class-shoalsaa-site-report-mailer.php` | Recipient and `wp_mail` sending. |
 | `includes/class-shoalsaa-site-report-admin.php` | Tools → Site Report page with the manual send buttons. |
 | `uninstall.php` | Removes the plugin's own options (including snapshots) and cron events on delete. |

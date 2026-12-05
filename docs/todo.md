@@ -2,12 +2,17 @@
 
 ## Build the plugin
 
-- Stage 1 the 0.1.0 skeleton on the desktop's Docker site
-  (`site-report-plugin/readme.txt`, Testing), from branch
-  `feature/site-report-skeleton`, before merging.
+- Stage 1 of the 0.1.0 skeleton passed on the desktop's Docker site,
+  5 December 2026 (branch `feature/site-report-skeleton`, not yet merged).
 - Chunk 1 (inventory and changes) built as 0.2.0 on the same branch and
   checked on the local Docker site, 5 December 2026.
-- Next chunks (`local-model/build-brief.md`): backup status, usage statistics, then the full daily and monthly emails.
+- Chunk 2 (backup status) built as 0.3.0, 5 December 2026. Sources checked
+  in WPvivid 0.9.140 code: last result from `wpvivid_backup_reports` for the
+  `wpvivid_last_msg` id (kept in WPvivid's own table). Local copy has the
+  schedule disabled; verify the enabled schedule, recurrence and next
+  backup against the WPvivid page on dev (Stage 2).
+- Next chunks (`local-model/build-brief.md`): usage statistics, then the full
+  daily and monthly emails.
 - Decide whether to reword design §5's "custom interval" (see
   `docs/claude-status.md`, 4 December 2026).
 
