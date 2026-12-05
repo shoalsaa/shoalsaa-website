@@ -59,8 +59,8 @@
   Windows, the root Compose stack is running on port 8080. HTTP returned 200
   with the WordPress installation screen; this is a fresh local setup, not
   yet a restored dev-site backup.
-- Obtain a current WPvivid migration backup of `dev.shoalsaa.org` (the single
-  backup source for local restores; test.shoalsaa.org stays in use for small
+p of `dev.shoalsaa.org` (the single
+  backup source for local restores; test.shoalsaa.org stays in use for small- Obtain a current WPvivid migration backu
   changes but is not the restore source) and place the working copy in
   `local-backups/wpvivid/` at the repository root. This directory is
   Git-ignored; do not add, commit, or push any backup archive or its contents.
