@@ -11,6 +11,7 @@ District 1, Area 1 AA — shoalsaa.org
 27 November 2026 -- this document is now the build specification; monthly usage covers an exact reporting period; schedule times use the site time zone; "read-only" defined (§7); approvals belong to the webservant office; §2 Scope added.
 2 December 2026 -- Cloudflare usage to be built from daily figures (Rob's change). Code review of App for Cloudflare 1.10.1.2, Burst Statistics 3.7.5 and WPvivid 0.9.140 against the restored local copy of live data: Appendix C gives the verified data sources and the implementation design for all three. App for Cloudflare stores no analytics in WordPress, so the daily figures come from Cloudflare's own daily records (C.1; Option A confirmed by Rob the same day).
 2 December 2026 -- test.shoalsaa.org is still in use (small changes such as a new or edited page); dev.shoalsaa.org is for changes that could break the site and for redesigns. The plugin reports from all three sites; Cloudflare Option A confirmed (C.1).
+5 December 2026 -- C.3: a backup-history entry for the same task ID settles the last backup's result before the status table applies (Rob's decision), so a finished backup whose message stayed "running" is not reported as failed.
 Status: build specification. `local-model/build-brief.md` turns it into build steps; where the two differ, this document wins.
 
 ## 1. Purpose
@@ -437,9 +438,10 @@ calendar month, so the next date drifts. For any other key, use
    `WPvivid_Setting::get_last_backup_message()`.** They look read-only, but
    `WPvivid_Option::ensure_table()` runs `CREATE TABLE` when the table is
    missing, which breaks the read-only rule in §7.
-3. History: `get_option( 'wpvivid_backup_reports', array() )`. Use it only to
-   find the most recent `Succeeded` entry when the last backup did not
-   succeed.
+3. History: `get_option( 'wpvivid_backup_reports', array() )`. Use it for
+   two things: the result of the last backup when the history holds an
+   entry for the same task ID (see "Last-result mapping"), and the most
+   recent `Succeeded` entry when the last backup did not succeed.
 4. Never read WPvivid's remote-storage or token options:
    `wpvivid_upload_setting`'s remote entries, `wpvivid_tmp_remote_options`,
    `wpvivid_api_token` and `wpvivid_saved_api_token`. They hold Dropbox and
@@ -458,9 +460,19 @@ case:
 | no message | Not found (WPvivid has no record of a backup) | warning |
 
 WPvivid's own screen shows a `running` backup as "Succeeded", even when
-the backup has stalled. The restored local copy shows exactly this: a
-manual backup on 28 Nov that never recorded completion. The report must
-not repeat that. Expect this difference in Stage 2.
+the backup has stalled. The report must not repeat that. Expect this
+difference in Stage 2.
+
+**History entry first (decided 5 December 2026, Rob).** Before applying
+the table, look up the last message's task ID in `wpvivid_backup_reports`.
+WPvivid writes that entry when a task ends, so if it exists its result
+wins: `Succeeded` → Succeeded; `Failed, <error>` → FAILED with the error;
+`Canceled` → FAILED — cancelled. The table applies only when there is no
+such entry. Reason: a message can stay `running` after the backup has
+finished. The restored local copy's 28 Nov manual backup is one: its
+message still says `running`, but its history entry says `Succeeded` and
+WPvivid's backup list holds its three archive parts. Without this rule the
+report would show a false BACKUP FAILED.
 
 **Severity in the emails (unchanged from §1).** Failed: a block at the very
 top of the daily email, before the inventory, starting

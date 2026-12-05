@@ -11,7 +11,8 @@ were at the commit named in the entry.
 Built chunks 1-3 on `feature/site-report-skeleton`, then merged `main`
 (PR #9, Appendix C) and aligned the code with Appendix C (version 0.5.0).
 
-- **One deliberate difference from C.3 (needs Rob's decision).** C.3 says a
+- **One deliberate difference from C.3 (decided: keep; Rob, 5 Dec 2026;
+  C.3 now describes it).** C.3 said a
   `running` last-backup message with no activity for 2 hours is FAILED, and
   that `wpvivid_backup_reports` is used only to find the last success. On
   the local copy the 28 Nov backup's message is still `running`, but
@@ -21,8 +22,7 @@ Built chunks 1-3 on `feature/site-report-skeleton`, then merged `main`
   so the backup did finish. The plugin therefore uses a history entry for
   the same task ID when there is one, and applies C.3's mapping otherwise.
   Without this, the local copy (and any site with this record) would
-  report a false BACKUP FAILED. To follow C.3 strictly instead, remove the
-  `$history` checks in `ShoalsAA_Site_Report_Backup::last_backup()`.
+  report a false BACKUP FAILED.
 - **Burst outside wp-admin.** C.2 says `Statistics_Data` works from WP-Cron
   and WP-CLI. From a plain PHP run in the container it returned only
   visitors until `Metric_Bootstrap::init()` was called (Burst's own
