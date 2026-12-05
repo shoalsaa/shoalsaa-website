@@ -9,11 +9,11 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Report assembly. Each report starts with the origin site URL and the time
- * it was generated. The monthly report then gives its reporting period.
- * Both continue with any alerts (a failed last backup, a disabled backup
- * schedule); the monthly report adds the Burst and Cloudflare usage; both
- * end with the inventory, the changes since that report's own snapshot, the
- * pending updates and the WPvivid backup status.
+ * it was generated. The daily report then shows a failed last backup in a
+ * block at the very top (design C.3); both show backup WARNINGs next. The
+ * monthly report adds its reporting period and the Burst and Cloudflare
+ * usage. Both end with the inventory, the changes since that report's own
+ * snapshot, the pending updates and the WPvivid backup block.
  */
 class ShoalsAA_Site_Report_Reports {
 
@@ -40,9 +40,8 @@ class ShoalsAA_Site_Report_Reports {
 	/**
 	 * Builds one report for this site and sends it. The report's snapshot is
 	 * replaced only after the email is accepted, so a failed send does not
-	 * lose the changes it should have reported. A manual run uses the same
-	 * snapshot as the scheduled report (design §4). Only a scheduled monthly
-	 * report moves the start of the next reporting period.
+	 * lose the changes it should have reported. A manual run uses and
+	 * replaces the same snapshot as the scheduled report (design §4 and C.4).
 	 *
 	 * @param string $kind   'daily' or 'monthly'.
 	 * @param string $title  Report title.
@@ -50,11 +49,18 @@ class ShoalsAA_Site_Report_Reports {
 	 * @return bool Whether wp_mail accepted the message.
 	 */
 	private static function send( $kind, $title, $manual ) {
-		$now       = ShoalsAA_Site_Report_Scheduler::now();
-		$inventory = ShoalsAA_Site_Report_Inventory::collect();
-		$snapshot  = ShoalsAA_Site_Report_Snapshots::get( $kind );
-		$changes   = null;
-		$since     = null;
+		$now         = ShoalsAA_Site_Report_Scheduler::now();
+		$inventory   = ShoalsAA_Site_Report_Inventory::collect();
+		$snapshot    = ShoalsAA_Site_Report_Snapshots::get( $kind );
+		$changes     = null;
+		$since       = null;
+		$copied_from = '';
+
+		if ( null !== $snapshot && $snapshot['site_url'] !== $inventory['site_url'] ) {
+			// Copied from another site by an import (design C.5): treat as missing.
+			$copied_from = (string) $snapshot['site_url'];
+			$snapshot    = null;
+		}
 
 		if ( null !== $snapshot ) {
 			$changes = ShoalsAA_Site_Report_Snapshots::diff( $snapshot['inventory'], $inventory );
@@ -64,21 +70,25 @@ class ShoalsAA_Site_Report_Reports {
 		$backup   = ShoalsAA_Site_Report_Backup::collect();
 		$sections = array();
 
+		if ( 'daily' === $kind && ShoalsAA_Site_Report_Backup::failed( $backup ) ) {
+			$sections[] = array( '*** BACKUP FAILED ***', 'Last backup: ' . $backup['last']['text'] . '. See BACKUPS below.' );
+		}
+
 		if ( 'monthly' === $kind ) {
-			$period     = ShoalsAA_Site_Report_Usage::period( $now, ShoalsAA_Site_Report_Usage::stored_period_start() );
+			$period     = ShoalsAA_Site_Report_Usage::period( $now, null !== $snapshot ? (int) $snapshot['taken_at'] : null );
 			$sections[] = ShoalsAA_Site_Report_Usage::format_period( $period, $manual );
 		}
 
-		$sections[] = self::format_alerts( ShoalsAA_Site_Report_Backup::alerts( $backup ) );
+		$sections[] = ShoalsAA_Site_Report_Backup::warnings( $backup );
 
 		if ( 'monthly' === $kind ) {
 			$burst      = $period['empty'] ? array() : ShoalsAA_Site_Report_Usage::collect_burst( $period );
 			$cloudflare = $period['empty'] ? array() : ShoalsAA_Site_Report_Usage::collect_cloudflare( $period );
-			$sections[] = ShoalsAA_Site_Report_Usage::format( $period, $burst, $cloudflare );
+			$sections   = array_merge( $sections, ShoalsAA_Site_Report_Usage::format( $period, $burst, $cloudflare ) );
 		}
 
 		$sections[] = ShoalsAA_Site_Report_Inventory::format_inventory( $inventory );
-		$sections[] = ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since );
+		$sections[] = ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since, $copied_from );
 		$sections[] = ShoalsAA_Site_Report_Inventory::format_updates( $inventory['updates'] );
 		$sections[] = ShoalsAA_Site_Report_Backup::format( $backup, $now->getTimezone() );
 
@@ -88,33 +98,9 @@ class ShoalsAA_Site_Report_Reports {
 
 		if ( $sent ) {
 			ShoalsAA_Site_Report_Snapshots::save( $kind, $inventory, $now->getTimestamp() );
-
-			if ( 'monthly' === $kind && ! $manual ) {
-				ShoalsAA_Site_Report_Usage::advance_period( $now );
-			}
 		}
 
 		return $sent;
-	}
-
-	/**
-	 * The alerts block, placed straight after the header so it is seen first.
-	 *
-	 * @param string[] $alerts One line per alert.
-	 * @return string[] Lines of text; empty when there are no alerts.
-	 */
-	public static function format_alerts( array $alerts ) {
-		if ( ! $alerts ) {
-			return array();
-		}
-
-		$lines = array( '*** ATTENTION ***' );
-
-		foreach ( $alerts as $alert ) {
-			$lines[] = $alert;
-		}
-
-		return $lines;
 	}
 
 	/**

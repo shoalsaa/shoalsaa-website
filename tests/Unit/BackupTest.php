@@ -1,43 +1,28 @@
 <?php
 
+use Brain\Monkey;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 
-// WPvivid backup status: interpreting WPvivid's stored data, alerts and the report section.
+// WPvivid backup status (design Appendix C.3): result mapping, warnings and the BACKUPS block.
 final class BackupTest extends TestCase
 {
-    private const LAST_ID = 'wpvivid-ca43186db5238';
+    private const ID = 'wpvivid-ca43186db5238';
 
-    // 28 November 2026 18:04 UTC = 12:04 CST.
-    private const LAST_TIME = 1795889082;
+    // Sat 28 Nov 2026 18:04 UTC = 12:04 CST.
+    private const START = 1795889082;
 
-    // Monday 30 November 2026 06:02 UTC = 00:02 CST.
-    private const NEXT_TIME = 1796018520;
-
-    private function enabled_schedule(): array
+    protected function setUp(): void
     {
-        return ['enable' => true, 'recurrence' => 'wpvivid_monthly', 'next_start' => self::NEXT_TIME];
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when('wp_strip_all_tags')->alias(fn($text) => strip_tags($text));
     }
 
-    private function last_message(string $str): array
+    protected function tearDown(): void
     {
-        return ['id' => self::LAST_ID, 'status' => ['str' => $str, 'start_time' => self::LAST_TIME]];
-    }
-
-    private function backup_list(): array
-    {
-        return [self::LAST_ID => ['type' => 'Manual', 'create_time' => self::LAST_TIME]];
-    }
-
-    private function interpret(array $schedule, array $message, array $reports = []): array
-    {
-        return ShoalsAA_Site_Report_Backup::interpret(
-            '0.9.140',
-            $schedule,
-            $message,
-            $reports,
-            $this->backup_list(),
-            ['wpvivid_monthly' => 'Monthly']
-        );
+        Monkey\tearDown();
+        parent::tearDown();
     }
 
     private function chicago(): DateTimeZone
@@ -45,119 +30,139 @@ final class BackupTest extends TestCase
         return new DateTimeZone('America/Chicago');
     }
 
-    public function test_enabled_schedule_with_succeeded_backup(): void
+    private function utc(string $time): int
     {
-        $backup = $this->interpret(
-            $this->enabled_schedule(),
-            $this->last_message('completed'),
-            [self::LAST_ID => ['status' => 'Succeeded']]
-        );
+        return (new DateTimeImmutable($time, new DateTimeZone('UTC')))->getTimestamp();
+    }
 
-        $this->assertSame([], ShoalsAA_Site_Report_Backup::alerts($backup));
+    private function message(string $str, array $extra = []): array
+    {
+        return ['id' => self::ID, 'status' => ['str' => $str, 'start_time' => self::START, 'timeout' => self::START + 46] + $extra];
+    }
+
+    private function interpret(array $overrides = []): array
+    {
+        return ShoalsAA_Site_Report_Backup::interpret($overrides + [
+            'version'    => '0.9.140',
+            'recurrence' => 'wpvivid_monthly',
+            'next'       => $this->utc('2026-11-30 00:02'),
+            'setting'    => ['enable' => true, 'backup' => ['backup_files' => 'files+db', 'local' => 1, 'remote' => 0]],
+            'last'       => $this->message('completed'),
+            'reports'    => [
+                'wpvivid-older' => ['backup_time' => $this->utc('2026-11-13 14:50'), 'status' => 'Succeeded'],
+            ],
+            'labels'     => [],
+            'now'        => $this->utc('2026-12-02 14:00'),
+        ]);
+    }
+
+    public function test_enabled_schedule_and_succeeded_backup_match_the_design_layout(): void
+    {
+        $backup = $this->interpret();
+
+        $this->assertFalse(ShoalsAA_Site_Report_Backup::failed($backup));
+        $this->assertSame([], ShoalsAA_Site_Report_Backup::warnings($backup));
         $this->assertSame(
             [
-                'BACKUP STATUS (WPvivid)',
-                'WPvivid 0.9.140',
-                'Schedule: Enabled, Monthly',
-                'Next backup: Monday 30 November 2026, 00:02 CST',
-                'Last backup: Saturday 28 November 2026, 12:04 CST (Manual)',
-                'Last result: Succeeded',
-                'Times are in the site time zone; the WPvivid page shows them in UTC.',
+                'BACKUPS (WPvivid 0.9.140)',
+                '  Schedule        Enabled - Monthly (every 30 days), files + database, saved locally',
+                '  Server time     Wed 2 Dec 2026 08:00 CST (14:00 UTC)',
+                '  Last backup     Sat 28 Nov 2026 12:04 CST (18:04 UTC) - Succeeded',
+                '  Next backup     Sun 29 Nov 2026 18:02 CST (30 Nov 00:02 UTC)',
             ],
             ShoalsAA_Site_Report_Backup::format($backup, $this->chicago())
         );
     }
 
-    public function test_failed_backup_is_an_alert_and_shows_the_reason(): void
+    public function test_error_is_failed_with_clean_text_and_last_successful(): void
     {
-        $backup = $this->interpret(
-            $this->enabled_schedule(),
-            $this->last_message('error'),
-            [self::LAST_ID => ['status' => 'Failed, Get refresh token failed']]
-        );
-
-        $this->assertSame(
-            ['LAST BACKUP FAILED. Check WPvivid Backup on this site.'],
-            ShoalsAA_Site_Report_Backup::alerts($backup)
-        );
-        $this->assertContains(
-            'Last result: FAILED (Failed, Get refresh token failed)',
-            ShoalsAA_Site_Report_Backup::format($backup, $this->chicago())
-        );
-    }
-
-    public function test_disabled_schedule_is_a_warning(): void
-    {
-        $backup = $this->interpret(['enable' => false], $this->last_message('completed'));
+        $backup = $this->interpret(['last' => $this->message('error', ['error' => '<b>Get refresh token failed</b>'])]);
         $lines  = ShoalsAA_Site_Report_Backup::format($backup, $this->chicago());
 
-        $this->assertStringStartsWith('WARNING:', ShoalsAA_Site_Report_Backup::alerts($backup)[0]);
-        $this->assertContains('Schedule: WARNING - Disabled', $lines);
-        $this->assertContains('Next backup: none (schedule disabled)', $lines);
+        $this->assertTrue(ShoalsAA_Site_Report_Backup::failed($backup));
+        $this->assertSame('FAILED - Get refresh token failed', $backup['last']['text']);
+        $this->assertContains("  Last successful Fri 13 Nov 2026 08:50 CST (14:50 UTC) (from WPvivid's backup history)", $lines);
     }
 
-    public function test_report_entry_settles_a_message_left_running(): void
+    public function test_error_text_is_capped_at_300_characters(): void
     {
-        // WPvivid's last message can stay "running" after the backup ends; its report entry has the result.
-        $backup = $this->interpret(
-            $this->enabled_schedule(),
-            $this->last_message('running'),
-            [self::LAST_ID => ['status' => 'Succeeded']]
+        $backup = $this->interpret(['last' => $this->message('error', ['error' => str_repeat('x', 400)])]);
+
+        $this->assertSame(strlen('FAILED - ') + 300, strlen($backup['last']['text']));
+    }
+
+    public function test_cancel_is_failed(): void
+    {
+        $this->assertSame('FAILED - cancelled', $this->interpret(['last' => $this->message('cancel')])['last']['text']);
+    }
+
+    public function test_running_with_recent_activity_is_in_progress(): void
+    {
+        $backup = $this->interpret(['last' => $this->message('running'), 'now' => self::START + 600]);
+
+        $this->assertSame('running', $backup['last']['result']);
+        $this->assertFalse(ShoalsAA_Site_Report_Backup::failed($backup));
+    }
+
+    public function test_stalled_running_backup_is_failed(): void
+    {
+        $backup = $this->interpret(['last' => $this->message('running')]);
+        $lines  = ShoalsAA_Site_Report_Backup::format($backup, $this->chicago());
+
+        $this->assertTrue(ShoalsAA_Site_Report_Backup::failed($backup));
+        $this->assertContains(
+            '  Last backup     Sat 28 Nov 2026 12:04 CST (18:04 UTC) - FAILED - did not finish (no activity since Sat 28 Nov 2026 12:05 CST (18:05 UTC))',
+            $lines
         );
+    }
+
+    public function test_history_entry_for_the_same_backup_settles_a_stale_running_message(): void
+    {
+        $backup = $this->interpret([
+            'last'    => $this->message('running'),
+            'reports' => [self::ID => ['backup_time' => self::START, 'status' => 'Succeeded']],
+        ]);
 
         $this->assertSame('succeeded', $backup['last']['result']);
     }
 
-    public function test_unsettled_result_is_unknown_not_succeeded(): void
+    public function test_no_message_is_not_found(): void
     {
-        $backup = $this->interpret($this->enabled_schedule(), $this->last_message('running'));
+        $lines = ShoalsAA_Site_Report_Backup::format($this->interpret(['last' => []]), $this->chicago());
 
-        $this->assertContains(
-            'Last result: unknown (WPvivid status: running)',
-            ShoalsAA_Site_Report_Backup::format($backup, $this->chicago())
-        );
-        $this->assertSame([], ShoalsAA_Site_Report_Backup::alerts($backup));
+        $this->assertContains('  Last backup     Not found (WPvivid has no record of a backup)', $lines);
     }
 
-    public function test_falls_back_to_newest_report_without_last_message(): void
+    public function test_disabled_schedule_is_a_warning(): void
     {
-        $backup = $this->interpret(
-            $this->enabled_schedule(),
-            [],
-            [
-                'wpvivid-old' => ['backup_time' => self::LAST_TIME - 86400, 'status' => 'Succeeded'],
-                'wpvivid-new' => ['backup_time' => self::LAST_TIME, 'status' => 'Canceled'],
-            ]
-        );
+        $backup = $this->interpret(['recurrence' => '', 'next' => null, 'setting' => ['enable' => false]]);
+        $lines  = ShoalsAA_Site_Report_Backup::format($backup, $this->chicago());
 
-        $this->assertSame('wpvivid-new', $backup['last']['id']);
-        $this->assertSame('failed', $backup['last']['result']);
-        $this->assertSame('', $backup['last']['type']);
+        $this->assertSame(['WARNING: WPvivid backup schedule is disabled.'], ShoalsAA_Site_Report_Backup::warnings($backup));
+        $this->assertContains('  Schedule        WARNING: Disabled', $lines);
+        $this->assertContains('  Next backup     none (no backup is scheduled)', $lines);
     }
 
-    public function test_no_backup_recorded(): void
+    public function test_switched_on_without_cron_event_is_a_warning(): void
     {
-        $backup = $this->interpret($this->enabled_schedule(), []);
+        $backup = $this->interpret(['recurrence' => '', 'next' => null]);
 
-        $this->assertNull($backup['last']);
-        $this->assertContains(
-            'Last backup: none recorded by WPvivid',
-            ShoalsAA_Site_Report_Backup::format($backup, $this->chicago())
-        );
+        $this->assertStringContainsString('no backup is queued in WP-Cron', ShoalsAA_Site_Report_Backup::warnings($backup)[0]);
     }
 
-    public function test_wpvivid_not_active_is_not_checked(): void
+    public function test_wpvivid_not_active_is_a_warning(): void
     {
-        $backup = ['available' => false, 'reason' => 'WPvivid Backup is not active on this site.'];
+        $backup = ['available' => false, 'reason' => 'WPvivid is not active'];
 
-        $this->assertSame([], ShoalsAA_Site_Report_Backup::alerts($backup));
+        $this->assertFalse(ShoalsAA_Site_Report_Backup::failed($backup));
+        $this->assertSame(['WARNING: backup status not checked: WPvivid is not active.'], ShoalsAA_Site_Report_Backup::warnings($backup));
         $this->assertSame(
-            ['BACKUP STATUS (WPvivid)', 'Not checked: WPvivid Backup is not active on this site.'],
+            ['BACKUPS (WPvivid)', '  WARNING: not checked: WPvivid is not active.'],
             ShoalsAA_Site_Report_Backup::format($backup, $this->chicago())
         );
     }
 
-    public function test_alerts_block_and_empty_sections_in_body(): void
+    public function test_body_leaves_out_empty_sections(): void
     {
         $now  = new DateTimeImmutable('2026-12-05 08:00', $this->chicago());
         $body = ShoalsAA_Site_Report_Reports::build_body(
@@ -165,13 +170,12 @@ final class BackupTest extends TestCase
             'http://localhost:8080',
             $now,
             false,
-            [ShoalsAA_Site_Report_Reports::format_alerts(['LAST BACKUP FAILED.']), [], ['INVENTORY']]
+            [['*** BACKUP FAILED ***'], [], ['INVENTORY']]
         );
 
         $this->assertSame(
-            "Site: http://localhost:8080\nShoalsAA Site Report: Daily inventory\nGenerated: Saturday 5 December 2026, 08:00 CST\n\n*** ATTENTION ***\nLAST BACKUP FAILED.\n\nINVENTORY\n",
+            "Site: http://localhost:8080\nShoalsAA Site Report: Daily inventory\nGenerated: Saturday 5 December 2026, 08:00 CST\n\n*** BACKUP FAILED ***\n\nINVENTORY\n",
             $body
         );
-        $this->assertSame([], ShoalsAA_Site_Report_Reports::format_alerts([]));
     }
 }

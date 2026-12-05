@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('SHOALSAA_SITE_REPORT_VERSION')) {
-    define('SHOALSAA_SITE_REPORT_VERSION', '0.4.0');
+    define('SHOALSAA_SITE_REPORT_VERSION', '0.5.0');
 }
 
 $includes = __DIR__ . '/../site-report-plugin/includes/';

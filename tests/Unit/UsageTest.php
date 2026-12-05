@@ -4,7 +4,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 
-// Monthly usage: reporting period, Cloudflare response parsing and the usage section.
+// Monthly usage (design Appendix C.1, C.2, C.4): reporting period, Cloudflare parsing and the usage sections.
 final class UsageTest extends TestCase
 {
     protected function setUp(): void
@@ -24,163 +24,214 @@ final class UsageTest extends TestCase
         return new DateTimeImmutable($time, new DateTimeZone('America/Chicago'));
     }
 
-    private function period_of(string $now, string $stored): array
+    private function period_of(string $now, ?string $previous): array
     {
-        $period = ShoalsAA_Site_Report_Usage::period($this->at($now), $stored);
+        $period = ShoalsAA_Site_Report_Usage::period(
+            $this->at($now),
+            null === $previous ? null : $this->at($previous)->getTimestamp()
+        );
 
-        return [$period['start']->format('Y-m-d H:i:s'), $period['end']->format('Y-m-d H:i:s'), $period['empty']];
+        return [
+            $period['start']->format('Y-m-d H:i:s'),
+            $period['end']->format('Y-m-d H:i:s'),
+            $period['run']->format('Y-m-d'),
+            $period['days'],
+            $period['empty'],
+        ];
+    }
+
+    public function test_design_example_29_nov_to_26_dec(): void
+    {
+        $this->assertSame(
+            ['2026-11-29 00:00:00', '2026-12-26 23:59:59', '2026-12-27', 28, false],
+            $this->period_of('2026-12-27 07:00', '2026-11-29 07:00')
+        );
     }
 
     public function test_first_run_starts_on_the_first_of_the_month(): void
     {
         $this->assertSame(
-            ['2026-12-01 00:00:00', '2026-12-26 23:59:59', false],
-            $this->period_of('2026-12-27 07:00', '')
+            ['2026-12-01 00:00:00', '2026-12-26 23:59:59', '2026-12-27', 26, false],
+            $this->period_of('2026-12-27 07:00', null)
         );
     }
 
-    public function test_later_run_starts_on_the_previous_report_day(): void
+    public function test_second_run_on_the_same_day_has_an_empty_period(): void
+    {
+        $this->assertSame(0, $this->period_of('2026-12-27 09:00', '2026-12-27 07:00')[3]);
+        $this->assertTrue($this->period_of('2026-12-27 09:00', '2026-12-27 07:00')[4]);
+    }
+
+    public function test_future_snapshot_falls_back_to_the_first(): void
+    {
+        $this->assertSame('2026-12-01 00:00:00', $this->period_of('2026-12-27 07:00', '2027-03-01 07:00')[0]);
+    }
+
+    private function cloudflare_response(int $days): array
+    {
+        $rows = [];
+
+        for ($i = 0; $i < $days; $i++) {
+            $rows[] = [
+                'dimensions' => ['date' => sprintf('2026-12-%02d', $i + 1)],
+                'uniq'       => ['uniques' => 1000],
+                'sum'        => ['requests' => 1000, 'cachedRequests' => 250, 'bytes' => 1073741824, 'cachedBytes' => 268435456, 'threats' => 10, 'pageViews' => 300],
+            ];
+        }
+
+        return ['data' => ['viewer' => ['zones' => [['totals' => [['uniq' => ['uniques' => 2500]]], 'days' => $rows]]]], 'errors' => null];
+    }
+
+    public function test_sums_days_and_takes_uniques_from_the_period_total(): void
+    {
+        $result = ShoalsAA_Site_Report_Usage::parse_cloudflare(200, $this->cloudflare_response(4));
+
+        $this->assertTrue($result['available']);
+        $this->assertSame(4, $result['days']);
+        $this->assertSame(2500, $result['uniques']);
+        $this->assertSame(4000, $result['requests']);
+        $this->assertSame(4 * 1073741824, $result['bytes']);
+        $this->assertSame(40, $result['threats']);
+    }
+
+    public function test_cloudflare_failures_are_not_checked_with_status_and_first_error(): void
     {
         $this->assertSame(
-            ['2026-12-27 00:00:00', '2027-01-30 23:59:59', false],
-            $this->period_of('2027-01-31 07:00', '2026-12-27')
+            'Cloudflare returned HTTP 403: Authentication error.',
+            ShoalsAA_Site_Report_Usage::parse_cloudflare(403, ['errors' => [['message' => 'Authentication error']]])['reason']
         );
+        $this->assertSame(
+            'Cloudflare returned an error (HTTP 200): not authorized for that account',
+            ShoalsAA_Site_Report_Usage::parse_cloudflare(200, ['data' => null, 'errors' => [['message' => 'not authorized for that account']]])['reason']
+        );
+        $this->assertStringContainsString('not JSON', ShoalsAA_Site_Report_Usage::parse_cloudflare(200, null)['reason']);
+        $this->assertStringContainsString('Zone > Analytics > Read', ShoalsAA_Site_Report_Usage::parse_cloudflare(200, ['data' => ['viewer' => ['zones' => []]]])['reason']);
     }
 
-    public function test_malformed_or_future_start_falls_back_to_the_first(): void
+    public function test_cloudflare_without_login_is_not_checked(): void
     {
-        $this->assertSame('2026-12-01 00:00:00', $this->period_of('2026-12-27 07:00', 'nonsense')[0]);
-        $this->assertSame('2026-12-01 00:00:00', $this->period_of('2026-12-27 07:00', '2027-03-01')[0]);
-    }
-
-    public function test_run_on_the_first_has_an_empty_period(): void
-    {
-        $this->assertTrue($this->period_of('2026-12-01 07:00', '')[2]);
-    }
-
-    public function test_advancing_stores_the_report_day(): void
-    {
-        Functions\expect('update_option')
-            ->once()
-            ->with('shoalsaa_site_report_period_start', '2026-12-27', false);
-
-        ShoalsAA_Site_Report_Usage::advance_period($this->at('2026-12-27 07:00'));
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_parses_cloudflare_totals(): void
-    {
-        $result = ShoalsAA_Site_Report_Usage::parse_cloudflare(200, [
-            'data'   => ['viewer' => ['zones' => [[
-                'totals' => [[
-                    'sum'  => ['requests' => 453350, 'cachedRequests' => 165790, 'bytes' => 4000000000, 'cachedBytes' => 1000000000, 'threats' => 23000, 'pageViews' => 90000],
-                    'uniq' => ['uniques' => 22250],
-                ]],
-            ]]]],
-            'errors' => null,
-        ]);
-
-        $this->assertTrue($result['available']);
-        $this->assertSame(22250, $result['uniques']);
-        $this->assertSame(453350, $result['requests']);
-        $this->assertSame(23000, $result['threats']);
-    }
-
-    public function test_cloudflare_errors_are_not_checked(): void
-    {
-        $error = ShoalsAA_Site_Report_Usage::parse_cloudflare(200, ['data' => null, 'errors' => [['message' => 'not authorized for that account']]]);
-        $this->assertFalse($error['available']);
-        $this->assertSame('Cloudflare returned an error: not authorized for that account', $error['reason']);
-
-        $this->assertSame('Cloudflare returned HTTP 403.', ShoalsAA_Site_Report_Usage::parse_cloudflare(403, ['data' => null])['reason']);
-        $this->assertStringStartsWith('Cloudflare returned an unreadable', ShoalsAA_Site_Report_Usage::parse_cloudflare(502, null)['reason']);
-        $this->assertStringContainsString('token permissions', ShoalsAA_Site_Report_Usage::parse_cloudflare(200, ['data' => ['viewer' => ['zones' => []]]])['reason']);
-    }
-
-    public function test_zone_without_traffic_rows_reports_zero(): void
-    {
-        $result = ShoalsAA_Site_Report_Usage::parse_cloudflare(200, ['data' => ['viewer' => ['zones' => [['totals' => []]]]]]);
-
-        $this->assertTrue($result['available']);
-        $this->assertSame(0, $result['requests']);
-    }
-
-    public function test_cloudflare_without_credentials_is_not_checked(): void
-    {
+        Functions\when('is_plugin_active')->justReturn(true);
         Functions\when('get_option')->justReturn(['cfZoneId' => 'abc', 'cloudflareAuth' => ['token' => '']]);
         Functions\expect('wp_remote_post')->never();
 
-        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), '');
-        $result = ShoalsAA_Site_Report_Usage::collect_cloudflare($period);
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), null);
 
-        $this->assertSame('App for Cloudflare has no stored Cloudflare credentials.', $result['reason']);
+        $this->assertSame(
+            'App for Cloudflare has no Cloudflare login saved.',
+            ShoalsAA_Site_Report_Usage::collect_cloudflare($period)['reason']
+        );
+    }
+
+    public function test_cloudflare_request_uses_bearer_token_and_exclusive_run_date(): void
+    {
+        Functions\when('is_plugin_active')->justReturn(true);
+        Functions\when('get_option')->justReturn(['cfZoneId' => 'zone-1', 'cfZone' => 'shoalsaa.org', 'cloudflareAuth' => ['token' => 'secret']]);
+        Functions\when('wp_json_encode')->alias('json_encode');
+        Functions\when('is_wp_error')->justReturn(false);
+        Functions\when('wp_remote_retrieve_response_code')->justReturn(200);
+        Functions\when('wp_remote_retrieve_body')->justReturn(json_encode($this->cloudflare_response(2)));
+
+        $sent = null;
+        Functions\when('wp_remote_post')->alias(function ($url, $args) use (&$sent) {
+            $sent = $args;
+            return [];
+        });
+
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), $this->at('2026-11-29 07:00')->getTimestamp());
+        $result = ShoalsAA_Site_Report_Usage::collect_cloudflare($period);
+        $body   = json_decode($sent['body'], true);
+
+        $this->assertSame('Bearer secret', $sent['headers']['Authorization']);
+        $this->assertSame(20, $sent['timeout']);
+        $this->assertSame(['zoneTag' => 'zone-1', 'since' => '2026-11-29', 'until' => '2026-12-27'], $body['variables']);
+        $this->assertSame('shoalsaa.org', $result['zone']);
     }
 
     public function test_burst_not_active_is_not_checked(): void
     {
-        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), '');
+        Functions\when('get_plugins')->justReturn([]);
+        Functions\when('is_plugin_active')->justReturn(false);
+
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), null);
+
+        $this->assertSame('Burst Statistics is not active on this site.', ShoalsAA_Site_Report_Usage::collect_burst($period)['reason']);
+    }
+
+    public function test_burst_interface_missing_is_not_checked_with_version(): void
+    {
+        Functions\when('get_plugins')->justReturn(['burst-statistics/burst.php' => ['Version' => '9.0.0']]);
+        Functions\when('is_plugin_active')->justReturn(true);
+
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), null);
 
         $this->assertSame(
-            'Burst Statistics is not active on this site.',
+            "Burst's statistics interface was not found (Burst 9.0.0).",
             ShoalsAA_Site_Report_Usage::collect_burst($period)['reason']
         );
     }
 
-    public function test_usage_section(): void
+    public function test_usage_sections(): void
     {
-        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), '');
-        $lines  = ShoalsAA_Site_Report_Usage::format(
+        $period     = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), $this->at('2026-11-29 07:00')->getTimestamp());
+        $cf         = ShoalsAA_Site_Report_Usage::parse_cloudflare(200, $this->cloudflare_response(24));
+        $cf['zone'] = 'shoalsaa.org';
+
+        [$burst, $cloudflare] = ShoalsAA_Site_Report_Usage::format(
             $period,
             ['available' => true, 'visitors' => 354, 'pageviews' => 1902, 'sessions' => 570, 'top_pages' => ['/meetings/' => 1329, '/' => 276]],
-            ['available' => true, 'zone' => 'shoalsaa.org', 'uniques' => 22250, 'requests' => 453350, 'cached_requests' => 165790, 'bytes' => 4000000000, 'cached_bytes' => 1000000000, 'threats' => 23000, 'pageviews' => 0]
+            $cf
         );
 
         $this->assertSame(
             [
-                'USAGE',
-                'Burst Statistics:',
-                '  Visitors: 354',
-                '  Pageviews: 1,902',
-                '  Sessions: 570',
-                '  Top pages (pageviews):',
+                'BURST STATISTICS - 29 Nov 2026 to 26 Dec 2026',
+                '  Visitors          354',
+                '  Pageviews         1,902',
+                '  Sessions          570',
+                '  Top pages by pageviews:',
                 '    1,329  /meetings/',
                 '      276  /',
-                '',
-                'Cloudflare (1 Dec 2026 to 26 Dec 2026, whole days in UTC):',
-                '  Cloudflare counts whole UTC days, so this is not exactly the reporting period: each day starts at 18:00 site time.',
-                '  Zone: shoalsaa.org (all hostnames in the zone)',
-                '  Unique visitors: 22,250',
-                '  Total requests: 453,350',
-                '  Cached requests: 165,790 (36.57%)',
-                '  Data served: 4.00 GB',
-                '  Data cached: 1.00 GB (25.00%)',
-                '  Threats: 23,000',
             ],
-            $lines
+            $burst
+        );
+        $this->assertSame(
+            [
+                'CLOUDFLARE (zone shoalsaa.org, all hostnames) - 29 Nov 2026 to 26 Dec 2026, 24 of 28 days',
+                '  Unique visitors   2,500',
+                '  Total requests    24,000',
+                '  Percent cached    25.00% (by data)',
+                '  Data served       24.00 GB',
+                '  Data cached       6.00 GB',
+                '  Threats           240',
+                '  Cloudflare returned 24 of 28 days; missing days are not filled in.',
+                '  Cloudflare counts days midnight to midnight UTC (18:00 to 18:00 CST), so this is not exactly the reporting period.',
+            ],
+            $cloudflare
         );
     }
 
-    public function test_usage_section_with_unavailable_sources(): void
+    public function test_usage_sections_with_unavailable_sources(): void
     {
-        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), '');
-        $lines  = ShoalsAA_Site_Report_Usage::format(
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), null);
+
+        [$burst, $cloudflare] = ShoalsAA_Site_Report_Usage::format(
             $period,
             ['available' => false, 'reason' => 'Burst Statistics is not active on this site.'],
             ['available' => false, 'reason' => 'Cloudflare returned HTTP 403.']
         );
 
-        $this->assertContains('  Not checked: Burst Statistics is not active on this site.', $lines);
-        $this->assertContains('  Not checked: Cloudflare returned HTTP 403.', $lines);
+        $this->assertSame('  Not checked: Burst Statistics is not active on this site.', $burst[1]);
+        $this->assertSame('  Not checked: Cloudflare returned HTTP 403.', $cloudflare[1]);
     }
 
     public function test_period_lines(): void
     {
-        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), '');
+        $period = ShoalsAA_Site_Report_Usage::period($this->at('2026-12-27 07:00'), $this->at('2026-11-29 07:00')->getTimestamp());
 
         $this->assertSame(
-            ['Reporting period: Tuesday 1 December 2026 to Saturday 26 December 2026 (whole days, site time zone)'],
+            ['Reporting period: Sun 29 Nov 2026 to Sat 26 Dec 2026 (28 days, site time zone)'],
             ShoalsAA_Site_Report_Usage::format_period($period, false)
         );
-        $this->assertCount(2, ShoalsAA_Site_Report_Usage::format_period($period, true));
+        $this->assertStringContainsString('starts today', ShoalsAA_Site_Report_Usage::format_period($period, true)[1]);
     }
 }

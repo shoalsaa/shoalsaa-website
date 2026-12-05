@@ -140,10 +140,11 @@ class ShoalsAA_Site_Report_Inventory {
 	 */
 	public static function format_inventory( array $inventory ) {
 		$theme = $inventory['theme'];
-		$line  = 'Theme: ' . self::name_version( $theme['name'], $theme['version'] );
+		$line  = 'Theme: ' . self::theme_version( $theme['name'], $theme['version'] );
 
+		// A child theme names its parent too, so parent updates show (design §4).
 		if ( '' !== $theme['parent_name'] ) {
-			$line .= ' (parent: ' . self::name_version( $theme['parent_name'], $theme['parent_version'] ) . ')';
+			$line .= ' using ' . self::theme_version( $theme['parent_name'], $theme['parent_version'] );
 		}
 
 		$lines = array(
@@ -232,6 +233,18 @@ class ShoalsAA_Site_Report_Inventory {
 		}
 
 		return $lines;
+	}
+
+	/**
+	 * A theme name with its version, as design §4 words it:
+	 * "Kadence Child Version 1.0.0".
+	 *
+	 * @param string $name    Theme name.
+	 * @param string $version Version, possibly empty.
+	 * @return string Name and version.
+	 */
+	public static function theme_version( $name, $version ) {
+		return '' === (string) $version ? $name : $name . ' Version ' . $version;
 	}
 
 	/**

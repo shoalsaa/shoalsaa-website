@@ -6,6 +6,33 @@ were at the commit named in the entry.
 
 ---
 
+## Session: 2026-12-05 (America/Chicago)
+
+Built chunks 1-3 on `feature/site-report-skeleton`, then merged `main`
+(PR #9, Appendix C) and aligned the code with Appendix C (version 0.5.0).
+
+- **One deliberate difference from C.3 (needs Rob's decision).** C.3 says a
+  `running` last-backup message with no activity for 2 hours is FAILED, and
+  that `wpvivid_backup_reports` is used only to find the last success. On
+  the local copy the 28 Nov backup's message is still `running`, but
+  `wpvivid_backup_reports` has an entry for the same task ID with
+  `Succeeded`, and `wpvivid_backup_list` records `result: success` with
+  three archive parts. WPvivid writes that report entry when a task ends,
+  so the backup did finish. The plugin therefore uses a history entry for
+  the same task ID when there is one, and applies C.3's mapping otherwise.
+  Without this, the local copy (and any site with this record) would
+  report a false BACKUP FAILED. To follow C.3 strictly instead, remove the
+  `$history` checks in `ShoalsAA_Site_Report_Backup::last_backup()`.
+- **Burst outside wp-admin.** C.2 says `Statistics_Data` works from WP-Cron
+  and WP-CLI. From a plain PHP run in the container it returned only
+  visitors until `Metric_Bootstrap::init()` was called (Burst's own
+  scheduled reports call it). The plugin calls it, guarded; it builds
+  in-memory registries only. Burst may also update its own diagnostic
+  option `burst_visitor_bitmaps_last_serve`, as every dashboard view does.
+- **Checked on the local copy.** Burst 1-30 Nov: 397 / 980 / 674, the same
+  as Burst's own statistics endpoint. Cloudflare 1 Nov-4 Dec: 34 of 34 days
+  returned with the stored token.
+
 ## Session: 2026-12-04 (America/Chicago)
 
 Found while building the plugin skeleton on `feature/site-report-skeleton`.

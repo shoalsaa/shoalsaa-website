@@ -135,6 +135,24 @@ final class SnapshotsTest extends TestCase
         $this->assertSame(200, $saved['shoalsaa_site_report_snapshot_monthly'][0]['taken_at']);
         $this->assertFalse($saved['shoalsaa_site_report_snapshot_daily'][1]);
         $this->assertArrayNotHasKey('updates', $saved['shoalsaa_site_report_snapshot_daily'][0]['inventory']);
+        $this->assertSame('http://localhost:8080', $saved['shoalsaa_site_report_snapshot_daily'][0]['site_url']);
+    }
+
+    public function test_snapshot_copied_from_another_site_starts_a_new_baseline(): void
+    {
+        $lines = ShoalsAA_Site_Report_Snapshots::format_changes('daily', null, null, 'https://www.shoalsaa.org');
+
+        $this->assertSame(
+            ['CHANGES', 'The saved daily snapshot came from https://www.shoalsaa.org (this site was copied from it); a new baseline has been saved.'],
+            $lines
+        );
+    }
+
+    public function test_get_fills_site_url_for_older_snapshots(): void
+    {
+        Functions\when('get_option')->justReturn(['taken_at' => 5, 'inventory' => ['site_url' => 'https://dev.shoalsaa.org']]);
+
+        $this->assertSame('https://dev.shoalsaa.org', ShoalsAA_Site_Report_Snapshots::get('daily')['site_url']);
     }
 
     public function test_get_returns_null_for_missing_or_malformed_snapshot(): void

@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -24,27 +24,38 @@ The plugin is read-only: it writes only its own options and its own WP-Cron
 events. The build specification is docs/site-report-plugin-design.md in
 https://github.com/shoalsaa/shoalsaa-website.
 
-Version 0.2.0 adds the inventory to both reports: WordPress, PHP and MySQL
-versions, the theme, every plugin (version, active, auto-update) including
-must-use plugins, the changes since that report's own snapshot, and the
-pending updates WordPress last found. The daily and monthly reports keep
-separate snapshots, so the monthly changes cover the whole month.
+What the reports contain (design docs/site-report-plugin-design.md, §1,
+§4 and Appendix C):
 
-Version 0.3.0 adds the WPvivid backup status to both reports: schedule
-(enabled, recurrence, next backup) and the last backup's time, type and
-result, in the site time zone. A failed last backup or a disabled schedule
-is flagged in an ATTENTION block at the top of both reports. Archives are
-never opened or verified.
+* Both reports: the inventory (WordPress, PHP and MySQL versions; the theme,
+  and for a child theme its parent; every plugin with version, active state
+  and auto-update; must-use plugins), the changes since that report's own
+  snapshot, the pending updates WordPress last found, and the WPvivid backup
+  block (schedule, server time, last backup and result, next backup).
+* The daily report puts a failed last backup in a *** BACKUP FAILED ***
+  block at the very top. Both reports show a WARNING when the backup
+  schedule is disabled or WPvivid cannot be read.
+* The monthly report adds its reporting period and the usage for it: Burst
+  visitors, pageviews, sessions and top 10 pages, and Cloudflare unique
+  visitors, requests, percent cached (by data), data served and cached, and
+  threats for the whole zone.
 
-Version 0.4.0 adds usage to the monthly report, for its reporting period:
-whole days in the site time zone, from the day of the previous scheduled
-monthly report to the end of the day before this one (the first run starts
-on the 1st of the month). Manual sends do not move the start of the period.
-Burst visitors, pageviews, sessions and top pages come from Burst's own
-statistics code. Cloudflare unique visitors, requests, cached share, data
-served and threats come from one read-only GraphQL query, using the
-credentials App for Cloudflare stores; Cloudflare counts whole days in UTC.
-A source that cannot be read is reported as not checked.
+Reporting period: whole days in the site time zone, from the date of the
+previous monthly snapshot (the 1st of the month when there is none) to the
+day before the run. A manual monthly send replaces the monthly snapshot,
+so it also moves the next period's start.
+
+Units and times: data sizes are binary units (1 GB = 1024³ bytes).
+WPvivid times are shown in site time with UTC in brackets, because
+WPvivid's own screens show UTC. Cloudflare counts whole UTC days, and the
+report says so.
+
+Sources: Burst's own Statistics_Data class; one read-only Cloudflare
+GraphQL request with the credentials App for Cloudflare stores; WP-Cron
+and plain reads of WPvivid's options and table (WPvivid's own readers are
+never called). A source that cannot be read is reported as not checked.
+Snapshots record the site that saved them, so a snapshot copied from
+another site by an import starts a new baseline.
 
 == Installation ==
 
@@ -76,9 +87,10 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    (update or deactivate a plugin) and send the daily report: the change is
    listed there, and the monthly report still compares with its own
    snapshot.
-5. Compare the backup section with WPvivid Backup → Backup & Restore
-   (WPvivid shows UTC; the report shows site time). A disabled schedule
-   must appear as a WARNING at the top of both reports.
+5. Compare the BACKUPS block with WPvivid Backup → Backup & Restore
+   (WPvivid shows UTC; the report shows site time with UTC in brackets).
+   The local copy's schedule is off, so a disabled-schedule WARNING must
+   appear near the top of both reports.
 6. In the monthly report, compare the Burst figures with the Burst
    statistics page set to the same custom date range, and the Cloudflare
    figures with the Cloudflare dashboard for the same UTC days.
@@ -86,6 +98,13 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.5.0 =
+* Aligned with design Appendix C: WPvivid's last backup read with a plain
+  SELECT (never WPvivid's own readers), stalled backups reported as
+  failed, site time with UTC; Cloudflare summed from daily records with a
+  days count, percent cached by data, binary units; top 10 Burst pages;
+  reporting period from the monthly snapshot; snapshots record their site.
 
 = 0.4.0 =
 * Monthly report: reporting period, Burst usage and top pages, and

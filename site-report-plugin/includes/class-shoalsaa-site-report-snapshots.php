@@ -14,8 +14,10 @@ defined( 'ABSPATH' ) || exit;
  * never touches the monthly snapshot and the monthly report covers the whole
  * month.
  *
- * A snapshot is an array: taken_at (Unix timestamp) and inventory (the
- * inventory without pending updates).
+ * A snapshot is an array: site_url (the site that saved it), taken_at
+ * (Unix timestamp) and inventory (the inventory without pending updates).
+ * A DreamHost import copies live's snapshots to test and dev, so a snapshot
+ * whose site_url is not this site's is treated as missing (design C.5).
  */
 class ShoalsAA_Site_Report_Snapshots {
 
@@ -42,6 +44,10 @@ class ShoalsAA_Site_Report_Snapshots {
 			return null;
 		}
 
+		if ( ! isset( $snapshot['site_url'] ) ) {
+			$snapshot['site_url'] = isset( $snapshot['inventory']['site_url'] ) ? $snapshot['inventory']['site_url'] : '';
+		}
+
 		return $snapshot;
 	}
 
@@ -59,6 +65,7 @@ class ShoalsAA_Site_Report_Snapshots {
 		update_option(
 			self::option( $kind ),
 			array(
+				'site_url'  => $inventory['site_url'],
 				'taken_at'  => (int) $taken_at,
 				'inventory' => $inventory,
 			),
@@ -175,12 +182,20 @@ class ShoalsAA_Site_Report_Snapshots {
 	/**
 	 * The changes section of a report.
 	 *
-	 * @param string                 $kind    'daily' or 'monthly'.
-	 * @param string[]|null          $changes Lines from diff(), or null when there was no earlier snapshot.
-	 * @param DateTimeImmutable|null $since   When the earlier snapshot was taken, in the site time zone.
+	 * @param string                 $kind        'daily' or 'monthly'.
+	 * @param string[]|null          $changes     Lines from diff(), or null when there was no usable earlier snapshot.
+	 * @param DateTimeImmutable|null $since       When the earlier snapshot was taken, in the site time zone.
+	 * @param string                 $copied_from Site URL of a snapshot copied from another site, or ''.
 	 * @return string[] Lines of text.
 	 */
-	public static function format_changes( $kind, $changes, $since ) {
+	public static function format_changes( $kind, $changes, $since, $copied_from = '' ) {
+		if ( '' !== $copied_from ) {
+			return array(
+				'CHANGES',
+				sprintf( 'The saved %s snapshot came from %s (this site was copied from it); a new baseline has been saved.', $kind, $copied_from ),
+			);
+		}
+
 		if ( null === $changes || null === $since ) {
 			return array(
 				'CHANGES',

@@ -8,33 +8,23 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Burst and Cloudflare usage for the monthly reporting period (design §1
- * and §4). Nothing here is written to the site. Figures that cannot be read
- * are reported as not checked, never estimated.
+ * Burst and Cloudflare usage for the monthly reporting period (design §1,
+ * §4 and Appendix C.1, C.2 and C.4). Nothing here is written to the site.
+ * Figures that cannot be read are reported as not checked, never estimated.
  *
- * Reporting period: whole days in the site time zone, from the day of the
- * previous scheduled monthly report up to the end of the day before this
- * run; the first run starts on the 1st of the month. Only a scheduled
- * monthly report moves the start, so a manual send during the month does
- * not shorten the next real report's period.
+ * Reporting period (C.4): whole days in the site time zone, from the local
+ * date of the previous monthly snapshot (or the 1st of the month when there
+ * is none) through the day before this run. A manual monthly run replaces
+ * the monthly snapshot too, so it also moves the next period's start.
  *
- * Burst: its own statistics path, the one its dashboard uses
- * (Statistics_Data::get_data() and get_datatables_data()), after
- * Metric_Bootstrap::init(), as Burst's own scheduled reports do. The range
- * is 00:00:00 to 23:59:59 in the site time zone, the same as a custom range
- * on the Burst statistics page.
+ * Burst (C.2): its own Statistics_Data class, the code behind its
+ * statistics page, for 00:00:00 to 23:59:59 in the site time zone.
  *
- * Cloudflare: one read-only GraphQL query (httpRequests1dGroups) with the
- * credentials App for Cloudflare stores (API token, or email and API key),
- * for the zone it is set up for. Cloudflare's daily figures are whole days
- * in UTC, and the report says so.
+ * Cloudflare (C.1): one read-only GraphQL request for Cloudflare's daily
+ * records (httpRequests1dGroups), with the credentials App for Cloudflare
+ * stores, summed over the days returned. Cloudflare counts whole UTC days.
  */
 class ShoalsAA_Site_Report_Usage {
-
-	/**
-	 * Option holding the first day (Y-m-d) of the next reporting period.
-	 */
-	const PERIOD_START_OPTION = 'shoalsaa_site_report_period_start';
 
 	/**
 	 * Cloudflare GraphQL endpoint.
@@ -44,52 +34,38 @@ class ShoalsAA_Site_Report_Usage {
 	/**
 	 * Number of top pages listed.
 	 */
-	const TOP_PAGES = 5;
+	const TOP_PAGES = 10;
 
 	/**
 	 * The reporting period for a report generated at $now.
 	 *
-	 * @param DateTimeImmutable $now          Time of the report, in the site time zone.
-	 * @param string            $stored_start First day of the period (Y-m-d), or '' for the 1st of the month.
-	 * @return array{start: DateTimeImmutable, end: DateTimeImmutable, empty: bool} Start at 00:00:00, end at 23:59:59.
+	 * @param DateTimeImmutable $now      Time of the report, in the site time zone.
+	 * @param int|null          $previous When the previous monthly snapshot was taken, or null for none.
+	 * @return array{start: DateTimeImmutable, end: DateTimeImmutable, run: DateTimeImmutable, days: int, empty: bool}
+	 *               Start at 00:00:00, end at 23:59:59, run at 00:00:00 on the day of the run.
 	 */
-	public static function period( DateTimeImmutable $now, $stored_start ) {
-		$start = false;
+	public static function period( DateTimeImmutable $now, $previous ) {
+		$run   = $now->setTime( 0, 0, 0 );
+		$start = null;
 
-		if ( is_string( $stored_start ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $stored_start ) ) {
-			$start = DateTimeImmutable::createFromFormat( '!Y-m-d', $stored_start, $now->getTimezone() );
+		if ( null !== $previous ) {
+			$start = ( new DateTimeImmutable( '@' . (int) $previous ) )->setTimezone( $now->getTimezone() )->setTime( 0, 0, 0 );
 		}
 
-		if ( false === $start || $start > $now ) {
+		if ( null === $start || $start > $run ) {
 			$start = $now->modify( 'first day of this month' )->setTime( 0, 0, 0 );
 		}
 
-		$end = $now->modify( '-1 day' )->setTime( 23, 59, 59 );
+		$end  = $run->modify( '-1 day' )->setTime( 23, 59, 59 );
+		$days = (int) $start->diff( $run )->days;
 
 		return array(
 			'start' => $start,
 			'end'   => $end,
-			'empty' => $end < $start,
+			'run'   => $run,
+			'days'  => $days,
+			'empty' => 0 === $days,
 		);
-	}
-
-	/**
-	 * The stored start of the next reporting period.
-	 *
-	 * @return string Y-m-d, or '' when none is stored.
-	 */
-	public static function stored_period_start() {
-		$stored = get_option( self::PERIOD_START_OPTION, '' );
-		return is_string( $stored ) ? $stored : '';
-	}
-
-	/**
-	 * Starts the next reporting period on the day of this scheduled report.
-	 *
-	 * @param DateTimeImmutable $now Time of the report, in the site time zone.
-	 */
-	public static function advance_period( DateTimeImmutable $now ) {
-		update_option( self::PERIOD_START_OPTION, $now->format( 'Y-m-d' ), false );
 	}
 
 	/**
@@ -101,13 +77,23 @@ class ShoalsAA_Site_Report_Usage {
 	public static function collect_burst( array $period ) {
 		$data_class = 'Burst\\Admin\\Statistics\\Statistics_Data';
 		$bootstrap  = 'Burst\\Admin\\Statistics\\Metric_Bootstrap';
-
-		if ( ! class_exists( $data_class ) || ! class_exists( $bootstrap ) ) {
-			return self::not_checked( 'Burst Statistics is not active on this site.' );
-		}
+		$version    = self::plugin_version( 'burst-statistics/burst.php' );
 
 		try {
-			$bootstrap::init();
+			if ( ! is_plugin_active( 'burst-statistics/burst.php' ) ) {
+				return self::not_checked( 'Burst Statistics is not active on this site.' );
+			}
+
+			if ( ! class_exists( $data_class ) || ! method_exists( $data_class, 'get_data' ) || ! method_exists( $data_class, 'get_datatables_data' ) ) {
+				return self::not_checked( "Burst's statistics interface was not found (Burst " . $version . ').' );
+			}
+
+			// Burst registers its query handlers here; outside wp-admin they are not
+			// loaded yet, and only visitors come back. Burst's own scheduled reports
+			// make the same call. It builds in-memory registries and writes nothing.
+			if ( class_exists( $bootstrap ) && method_exists( $bootstrap, 'init' ) ) {
+				$bootstrap::init();
+			}
 
 			$start  = $period['start']->getTimestamp();
 			$end    = $period['end']->getTimestamp();
@@ -116,7 +102,7 @@ class ShoalsAA_Site_Report_Usage {
 
 			foreach ( array( 'visitors', 'pageviews', 'sessions' ) as $metric ) {
 				if ( ! isset( $totals[ $metric ] ) || ! is_numeric( $totals[ $metric ] ) ) {
-					return self::not_checked( 'Burst did not return ' . $metric . '.' );
+					return self::not_checked( 'Burst did not return ' . $metric . ' (Burst ' . $version . ').' );
 				}
 			}
 
@@ -127,10 +113,11 @@ class ShoalsAA_Site_Report_Usage {
 					'metrics'    => array( 'page_url', 'pageviews' ),
 					'group_by'   => array( 'page_url' ),
 					'limit'      => self::TOP_PAGES,
+					'id'         => 'pages',
 				)
 			);
 		} catch ( Throwable $error ) {
-			return self::not_checked( 'Burst query failed: ' . $error->getMessage() );
+			return self::not_checked( 'Burst query failed (Burst ' . $version . '): ' . $error->getMessage() );
 		}
 
 		$top_pages = array();
@@ -159,66 +146,79 @@ class ShoalsAA_Site_Report_Usage {
 	 * @return array available, reason, zone, and the figures from parse_cloudflare().
 	 */
 	public static function collect_cloudflare( array $period ) {
-		$settings = get_option( 'app_for_cf', array() );
+		try {
+			if ( ! function_exists( 'is_plugin_active' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
 
-		if ( ! is_array( $settings ) ) {
-			return self::not_checked( 'App for Cloudflare is not set up on this site.' );
-		}
+			if ( ! is_plugin_active( 'app-for-cf/app-for-cf.php' ) ) {
+				return self::not_checked( 'App for Cloudflare is not active on this site.' );
+			}
 
-		$auth    = isset( $settings['cloudflareAuth'] ) && is_array( $settings['cloudflareAuth'] ) ? $settings['cloudflareAuth'] : array();
-		$zone_id = isset( $settings['cfZoneId'] ) ? (string) $settings['cfZoneId'] : '';
-		$headers = array( 'Content-Type' => 'application/json' );
+			$settings = get_option( 'app_for_cf', array() );
+			$settings = is_array( $settings ) ? $settings : array();
+			$auth     = isset( $settings['cloudflareAuth'] ) && is_array( $settings['cloudflareAuth'] ) ? $settings['cloudflareAuth'] : array();
+			$zone_id  = isset( $settings['cfZoneId'] ) ? (string) $settings['cfZoneId'] : '';
+			$headers  = array( 'Content-Type' => 'application/json' );
 
-		if ( ! empty( $auth['token'] ) ) {
-			$headers['Authorization'] = 'Bearer ' . $auth['token'];
-		} elseif ( ! empty( $auth['email'] ) && ! empty( $auth['api_key'] ) ) {
-			$headers['X-Auth-Email'] = $auth['email'];
-			$headers['X-Auth-Key']   = $auth['api_key'];
-		} else {
-			return self::not_checked( 'App for Cloudflare has no stored Cloudflare credentials.' );
-		}
+			if ( ! empty( $auth['token'] ) ) {
+				$headers['Authorization'] = 'Bearer ' . $auth['token'];
+			} elseif ( ! empty( $auth['email'] ) && ! empty( $auth['api_key'] ) ) {
+				$headers['X-Auth-Email'] = $auth['email'];
+				$headers['X-Auth-Key']   = $auth['api_key'];
+			} else {
+				return self::not_checked( 'App for Cloudflare has no Cloudflare login saved.' );
+			}
 
-		if ( '' === $zone_id ) {
-			return self::not_checked( 'App for Cloudflare has no Cloudflare zone selected.' );
-		}
+			if ( '' === $zone_id ) {
+				return self::not_checked( 'App for Cloudflare has no Cloudflare zone selected.' );
+			}
 
-		$query = 'query ShoalsAASiteReport($zoneTag: string, $since: string, $until: string) {
-			viewer {
-				zones(filter: {zoneTag: $zoneTag}) {
-					totals: httpRequests1dGroups(limit: 1, filter: {date_geq: $since, date_leq: $until}) {
-						sum { requests cachedRequests bytes cachedBytes threats pageViews }
-						uniq { uniques }
+			$query = 'query SiteReportZoneTotals($zoneTag: string, $since: string, $until: string) {
+				viewer {
+					zones(filter: {zoneTag: $zoneTag}) {
+						totals: httpRequests1dGroups(limit: 1, filter: {date_geq: $since, date_lt: $until}) {
+							uniq { uniques }
+						}
+						days: httpRequests1dGroups(orderBy: [date_ASC], limit: 40, filter: {date_geq: $since, date_lt: $until}) {
+							dimensions { date }
+							uniq { uniques }
+							sum { requests cachedRequests bytes cachedBytes threats pageViews }
+						}
 					}
 				}
+			}';
+
+			$response = wp_remote_post(
+				self::CLOUDFLARE_GRAPHQL,
+				array(
+					'timeout' => 20,
+					'headers' => $headers,
+					'body'    => wp_json_encode(
+						array(
+							'operationName' => 'SiteReportZoneTotals',
+							'query'         => $query,
+							'variables'     => array(
+								'zoneTag' => $zone_id,
+								'since'   => $period['start']->format( 'Y-m-d' ),
+								'until'   => $period['run']->format( 'Y-m-d' ),
+							),
+						)
+					),
+				)
+			);
+
+			if ( is_wp_error( $response ) ) {
+				return self::not_checked( 'Cloudflare could not be reached: ' . $response->get_error_message() );
 			}
-		}';
 
-		$response = wp_remote_post(
-			self::CLOUDFLARE_GRAPHQL,
-			array(
-				'timeout' => 20,
-				'headers' => $headers,
-				'body'    => wp_json_encode(
-					array(
-						'query'     => $query,
-						'variables' => array(
-							'zoneTag' => $zone_id,
-							'since'   => $period['start']->format( 'Y-m-d' ),
-							'until'   => $period['end']->format( 'Y-m-d' ),
-						),
-					)
-				),
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return self::not_checked( 'Cloudflare could not be reached: ' . $response->get_error_message() );
+			$result = self::parse_cloudflare(
+				(int) wp_remote_retrieve_response_code( $response ),
+				json_decode( wp_remote_retrieve_body( $response ), true )
+			);
+		} catch ( Throwable $error ) {
+			return self::not_checked( 'Cloudflare request failed: ' . $error->getMessage() );
 		}
-
-		$result = self::parse_cloudflare(
-			(int) wp_remote_retrieve_response_code( $response ),
-			json_decode( wp_remote_retrieve_body( $response ), true )
-		);
 
 		$result['zone'] = isset( $settings['cfZone'] ) ? (string) $settings['cfZone'] : '';
 
@@ -226,153 +226,203 @@ class ShoalsAA_Site_Report_Usage {
 	}
 
 	/**
-	 * Reads the totals from a Cloudflare GraphQL response.
+	 * Reads a Cloudflare GraphQL response (design C.1, "Response handling").
 	 *
 	 * @param int   $status  HTTP status code.
 	 * @param mixed $decoded Decoded JSON body.
-	 * @return array available, reason, uniques, requests, cached_requests, bytes, cached_bytes, threats, pageviews.
+	 * @return array available, reason, uniques, requests, cached_requests, bytes, cached_bytes, threats, pageviews, days.
 	 */
 	public static function parse_cloudflare( $status, $decoded ) {
-		if ( ! is_array( $decoded ) ) {
-			return self::not_checked( sprintf( 'Cloudflare returned an unreadable response (HTTP %d).', $status ) );
-		}
+		$first_error = '';
 
-		if ( ! empty( $decoded['errors'] ) ) {
-			$first   = reset( $decoded['errors'] );
-			$message = is_array( $first ) && isset( $first['message'] ) ? (string) $first['message'] : 'unknown error';
-			return self::not_checked( 'Cloudflare returned an error: ' . $message );
+		if ( is_array( $decoded ) && ! empty( $decoded['errors'] ) ) {
+			$first       = reset( $decoded['errors'] );
+			$first_error = is_array( $first ) && isset( $first['message'] ) ? (string) $first['message'] : 'unknown error';
 		}
 
 		if ( 200 !== $status ) {
-			return self::not_checked( sprintf( 'Cloudflare returned HTTP %d.', $status ) );
+			return self::not_checked( sprintf( 'Cloudflare returned HTTP %d%s.', $status, '' !== $first_error ? ': ' . $first_error : '' ) );
+		}
+
+		if ( ! is_array( $decoded ) ) {
+			return self::not_checked( 'Cloudflare returned a response that is not JSON (HTTP 200).' );
+		}
+
+		if ( '' !== $first_error ) {
+			return self::not_checked( 'Cloudflare returned an error (HTTP 200): ' . $first_error );
 		}
 
 		$zones = isset( $decoded['data']['viewer']['zones'] ) ? $decoded['data']['viewer']['zones'] : null;
 
 		if ( ! is_array( $zones ) || ! $zones ) {
-			return self::not_checked( 'Cloudflare returned no data for the zone; check the API token permissions.' );
+			return self::not_checked( 'Cloudflare returned no data for the zone (HTTP 200); check that the token has Zone > Analytics > Read.' );
 		}
 
-		$totals = isset( $zones[0]['totals'][0] ) ? $zones[0]['totals'][0] : null;
-
-		if ( null === $totals ) {
-			// The zone answered but has no traffic rows in the period.
-			$totals = array(
-				'sum'  => array(),
-				'uniq' => array(),
-			);
-		}
-
-		$sum = isset( $totals['sum'] ) ? $totals['sum'] : array();
-
-		return array(
+		$zone   = $zones[0];
+		$result = array(
 			'available'       => true,
-			'uniques'         => isset( $totals['uniq']['uniques'] ) ? (int) $totals['uniq']['uniques'] : 0,
-			'requests'        => isset( $sum['requests'] ) ? (int) $sum['requests'] : 0,
-			'cached_requests' => isset( $sum['cachedRequests'] ) ? (int) $sum['cachedRequests'] : 0,
-			'bytes'           => isset( $sum['bytes'] ) ? (int) $sum['bytes'] : 0,
-			'cached_bytes'    => isset( $sum['cachedBytes'] ) ? (int) $sum['cachedBytes'] : 0,
-			'threats'         => isset( $sum['threats'] ) ? (int) $sum['threats'] : 0,
-			'pageviews'       => isset( $sum['pageViews'] ) ? (int) $sum['pageViews'] : 0,
+			'uniques'         => isset( $zone['totals'][0]['uniq']['uniques'] ) ? (int) $zone['totals'][0]['uniq']['uniques'] : 0,
+			'requests'        => 0,
+			'cached_requests' => 0,
+			'bytes'           => 0,
+			'cached_bytes'    => 0,
+			'threats'         => 0,
+			'pageviews'       => 0,
+			'days'            => 0,
 		);
+		$fields = array(
+			'requests'        => 'requests',
+			'cached_requests' => 'cachedRequests',
+			'bytes'           => 'bytes',
+			'cached_bytes'    => 'cachedBytes',
+			'threats'         => 'threats',
+			'pageviews'       => 'pageViews',
+		);
+
+		foreach ( isset( $zone['days'] ) && is_array( $zone['days'] ) ? $zone['days'] : array() as $day ) {
+			++$result['days'];
+
+			foreach ( $fields as $key => $field ) {
+				$result[ $key ] += isset( $day['sum'][ $field ] ) ? (int) $day['sum'][ $field ] : 0;
+			}
+		}
+
+		return $result;
 	}
 
 	/**
-	 * The reporting-period line for the top of the monthly report.
+	 * The reporting-period lines for the top of the monthly report.
 	 *
 	 * @param array $period From period().
 	 * @param bool  $manual Whether the report was started from the admin page.
 	 * @return string[] Lines of text.
 	 */
 	public static function format_period( array $period, $manual ) {
-		$lines = array(
-			sprintf(
-				'Reporting period: %s to %s (whole days, site time zone)',
-				$period['start']->format( 'l j F Y' ),
-				$period['end']->format( 'l j F Y' )
-			),
-		);
+		if ( $period['empty'] ) {
+			$lines = array( 'Reporting period: none yet (the previous monthly report ran today).' );
+		} else {
+			$lines = array(
+				sprintf(
+					'Reporting period: %s to %s (%d days, site time zone)',
+					$period['start']->format( 'D j M Y' ),
+					$period['end']->format( 'D j M Y' ),
+					$period['days']
+				),
+			);
+		}
 
 		if ( $manual ) {
-			$lines[] = 'A manual send does not move the start of the next reporting period.';
+			$lines[] = "A manual send replaces the monthly snapshot, so the next monthly report's period starts today.";
 		}
 
 		return $lines;
 	}
 
 	/**
-	 * The usage section of the monthly report.
+	 * The usage sections of the monthly report: Burst, then Cloudflare.
 	 *
 	 * @param array $period     From period().
 	 * @param array $burst      From collect_burst().
 	 * @param array $cloudflare From collect_cloudflare().
-	 * @return string[] Lines of text.
+	 * @return string[][] Sections, each a list of lines.
 	 */
 	public static function format( array $period, array $burst, array $cloudflare ) {
-		$lines = array( 'USAGE' );
+		$range = sprintf( '%s to %s', $period['start']->format( 'j M Y' ), $period['end']->format( 'j M Y' ) );
 
 		if ( $period['empty'] ) {
-			$lines[] = 'Not checked: the reporting period has no complete day yet.';
-			return $lines;
+			return array(
+				array( 'BURST STATISTICS', '  Not checked: the reporting period has no complete day yet.' ),
+				array( 'CLOUDFLARE', '  Not checked: the reporting period has no complete day yet.' ),
+			);
 		}
 
-		$lines[] = 'Burst Statistics:';
+		$burst_lines = array( 'BURST STATISTICS - ' . $range );
 
 		if ( empty( $burst['available'] ) ) {
-			$lines[] = '  Not checked: ' . $burst['reason'];
+			$burst_lines[] = '  Not checked: ' . $burst['reason'];
 		} else {
-			$lines[] = '  Visitors: ' . number_format( $burst['visitors'] );
-			$lines[] = '  Pageviews: ' . number_format( $burst['pageviews'] );
-			$lines[] = '  Sessions: ' . number_format( $burst['sessions'] );
+			$burst_lines[] = self::row( 'Visitors', number_format( $burst['visitors'] ) );
+			$burst_lines[] = self::row( 'Pageviews', number_format( $burst['pageviews'] ) );
+			$burst_lines[] = self::row( 'Sessions', number_format( $burst['sessions'] ) );
 
 			if ( $burst['top_pages'] ) {
-				$lines[] = '  Top pages (pageviews):';
-				$width   = strlen( number_format( max( $burst['top_pages'] ) ) );
+				$burst_lines[] = '  Top pages by pageviews:';
+				$width         = strlen( number_format( max( $burst['top_pages'] ) ) );
 
 				foreach ( $burst['top_pages'] as $url => $views ) {
-					$lines[] = sprintf( '    %s  %s', str_pad( number_format( $views ), $width, ' ', STR_PAD_LEFT ), $url );
+					$burst_lines[] = sprintf( '    %s  %s', str_pad( number_format( $views ), $width, ' ', STR_PAD_LEFT ), $url );
 				}
 			}
 		}
 
-		$lines[] = '';
-		$lines[] = sprintf(
-			'Cloudflare (%s to %s, whole days in UTC):',
-			$period['start']->format( 'j M Y' ),
-			$period['end']->format( 'j M Y' )
-		);
-		$lines[] = sprintf(
-			'  Cloudflare counts whole UTC days, so this is not exactly the reporting period: each day starts at %s site time.',
-			( new DateTimeImmutable( $period['start']->format( 'Y-m-d' ) . ' 00:00:00', new DateTimeZone( 'UTC' ) ) )
-				->setTimezone( $period['start']->getTimezone() )
-				->format( 'H:i' )
-		);
-
 		if ( empty( $cloudflare['available'] ) ) {
-			$lines[] = '  Not checked: ' . $cloudflare['reason'];
-			return $lines;
+			$cloudflare_lines = array( 'CLOUDFLARE - ' . $range, '  Not checked: ' . $cloudflare['reason'] );
+		} else {
+			$zone             = '' !== $cloudflare['zone'] ? 'zone ' . $cloudflare['zone'] . ', all hostnames' : 'all hostnames';
+			$cloudflare_lines = array(
+				sprintf( 'CLOUDFLARE (%s) - %s, %d of %d days', $zone, $range, $cloudflare['days'], $period['days'] ),
+				self::row( 'Unique visitors', number_format( $cloudflare['uniques'] ) ),
+				self::row( 'Total requests', number_format( $cloudflare['requests'] ) ),
+				self::row( 'Percent cached', self::percent( $cloudflare['cached_bytes'], $cloudflare['bytes'] ) . ' (by data)' ),
+				self::row( 'Data served', self::bytes( $cloudflare['bytes'] ) ),
+				self::row( 'Data cached', self::bytes( $cloudflare['cached_bytes'] ) ),
+				self::row( 'Threats', number_format( $cloudflare['threats'] ) ),
+			);
+
+			if ( $cloudflare['days'] < $period['days'] ) {
+				$cloudflare_lines[] = sprintf( '  Cloudflare returned %d of %d days; missing days are not filled in.', $cloudflare['days'], $period['days'] );
+			}
+
+			$cloudflare_lines[] = '  ' . self::utc_day_note( $period['start'] );
 		}
 
-		if ( ! empty( $cloudflare['zone'] ) ) {
-			$lines[] = '  Zone: ' . $cloudflare['zone'] . ' (all hostnames in the zone)';
+		return array( $burst_lines, $cloudflare_lines );
+	}
+
+	/**
+	 * Says plainly that Cloudflare's days are UTC days, not the reporting
+	 * period's local days (design §1).
+	 *
+	 * @param DateTimeImmutable $start Start of the period, in the site time zone.
+	 * @return string Note.
+	 */
+	private static function utc_day_note( DateTimeImmutable $start ) {
+		$midnight = ( new DateTimeImmutable( $start->format( 'Y-m-d' ) . ' 00:00:00', new DateTimeZone( 'UTC' ) ) )
+			->setTimezone( $start->getTimezone() );
+
+		return sprintf(
+			'Cloudflare counts days midnight to midnight UTC (%s to %s %s), so this is not exactly the reporting period.',
+			$midnight->format( 'H:i' ),
+			$midnight->format( 'H:i' ),
+			$midnight->format( 'T' )
+		);
+	}
+
+	/**
+	 * One labelled row.
+	 *
+	 * @param string $label Label.
+	 * @param string $value Value.
+	 * @return string Line.
+	 */
+	private static function row( $label, $value ) {
+		return '  ' . str_pad( $label, 18 ) . $value;
+	}
+
+	/**
+	 * A plugin's version from its header.
+	 *
+	 * @param string $file Plugin file.
+	 * @return string Version, or 'version unknown'.
+	 */
+	private static function plugin_version( $file ) {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$lines[] = '  Unique visitors: ' . number_format( $cloudflare['uniques'] );
-		$lines[] = '  Total requests: ' . number_format( $cloudflare['requests'] );
-		$lines[] = sprintf(
-			'  Cached requests: %s (%s)',
-			number_format( $cloudflare['cached_requests'] ),
-			self::percent( $cloudflare['cached_requests'], $cloudflare['requests'] )
-		);
-		$lines[] = '  Data served: ' . self::bytes( $cloudflare['bytes'] );
-		$lines[] = sprintf(
-			'  Data cached: %s (%s)',
-			self::bytes( $cloudflare['cached_bytes'] ),
-			self::percent( $cloudflare['cached_bytes'], $cloudflare['bytes'] )
-		);
-		$lines[] = '  Threats: ' . number_format( $cloudflare['threats'] );
+		$plugins = get_plugins();
 
-		return $lines;
+		return isset( $plugins[ $file ]['Version'] ) ? $plugins[ $file ]['Version'] : 'version unknown';
 	}
 
 	/**
@@ -389,28 +439,28 @@ class ShoalsAA_Site_Report_Usage {
 	}
 
 	/**
-	 * A share as a percentage with two decimals.
+	 * A share as a percentage with two decimals (design C.1).
 	 *
 	 * @param int $part  Part.
 	 * @param int $whole Whole.
-	 * @return string Percentage, or 'n/a' when the whole is zero.
+	 * @return string Percentage; 0.00% when the whole is zero.
 	 */
 	private static function percent( $part, $whole ) {
-		return $whole > 0 ? number_format( 100 * $part / $whole, 2 ) . '%' : 'n/a';
+		return number_format( $whole > 0 ? 100 * $part / $whole : 0, 2 ) . '%';
 	}
 
 	/**
-	 * A byte count in decimal units (1 GB = 1,000,000,000 bytes).
+	 * A byte count in binary units (1 GB = 1024³ bytes, design C.1).
 	 *
 	 * @param int $bytes Bytes.
 	 * @return string Size.
 	 */
 	private static function bytes( $bytes ) {
 		foreach ( array(
-			'TB' => 1e12,
-			'GB' => 1e9,
-			'MB' => 1e6,
-			'kB' => 1e3,
+			'TB' => 1099511627776,
+			'GB' => 1073741824,
+			'MB' => 1048576,
+			'KB' => 1024,
 		) as $unit => $size ) {
 			if ( $bytes >= $size ) {
 				return number_format( $bytes / $size, 2 ) . ' ' . $unit;

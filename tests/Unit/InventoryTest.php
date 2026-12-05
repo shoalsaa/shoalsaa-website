@@ -17,7 +17,7 @@ final class InventoryTest extends TestCase
                 'WordPress 7.1.5',
                 'PHP 8.4.27',
                 'MySQL 8.4.11',
-                'Theme: Kadence Child 1.0.0 (parent: Kadence 1.2.10)',
+                'Theme: Kadence Child Version 1.0.0 using Kadence Version 1.2.10',
                 '',
                 'Plugins: 2 (1 active, 1 inactive)',
                 '  Akismet Anti-spam 5.3 - inactive, auto-update off',
@@ -38,7 +38,7 @@ final class InventoryTest extends TestCase
 
         $lines = ShoalsAA_Site_Report_Inventory::format_inventory($inventory);
 
-        $this->assertContains('Theme: Twenty Twenty-Five 1.3', $lines);
+        $this->assertContains('Theme: Twenty Twenty-Five Version 1.3', $lines);
         $this->assertNotContains('Must-use plugins: 0', $lines);
     }
 
