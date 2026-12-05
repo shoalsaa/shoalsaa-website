@@ -18,7 +18,7 @@
 - Design §4's Cloudflare row says the report sums daily snapshots stored by
   App for Cloudflare; App for Cloudflare 1.10.1.2 stores none (only the
   `app_for_cf` settings option), so the build queries GraphQL as decided
-  below. Decide whether to reword that row.
+  below. Row reworded in the design, 5 December 2026.
 - Next chunks (`local-model/build-brief.md`): review the full daily and
   monthly emails against design §1 and §6 (Chunks 4 and 5 are largely
   covered by the work above), then Stage 2 on dev.

@@ -341,6 +341,12 @@ class ShoalsAA_Site_Report_Usage {
 			$period['start']->format( 'j M Y' ),
 			$period['end']->format( 'j M Y' )
 		);
+		$lines[] = sprintf(
+			'  Cloudflare counts whole UTC days, so this is not exactly the reporting period: each day starts at %s site time.',
+			( new DateTimeImmutable( $period['start']->format( 'Y-m-d' ) . ' 00:00:00', new DateTimeZone( 'UTC' ) ) )
+				->setTimezone( $period['start']->getTimezone() )
+				->format( 'H:i' )
+		);
 
 		if ( empty( $cloudflare['available'] ) ) {
 			$lines[] = '  Not checked: ' . $cloudflare['reason'];

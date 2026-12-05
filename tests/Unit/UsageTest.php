@@ -147,6 +147,7 @@ final class UsageTest extends TestCase
                 '      276  /',
                 '',
                 'Cloudflare (1 Dec 2026 to 26 Dec 2026, whole days in UTC):',
+                '  Cloudflare counts whole UTC days, so this is not exactly the reporting period: each day starts at 18:00 site time.',
                 '  Zone: shoalsaa.org (all hostnames in the zone)',
                 '  Unique visitors: 22,250',
                 '  Total requests: 453,350',
