@@ -12,12 +12,17 @@
 
 ## Packaging and installing
 
-- On dev: deactivate and delete the copy installed from the first ZIP
-  (folder `site-report-plugin/`), then install the first release ZIP
-  (folder `shoalsaa-site-report/`). See `docs/deploy.md`, "One-time change
-  on dev".
-- Tag `v0.5.0` on `main` after this change merges, to make the first
-  GitHub Release.
+- Done 8 December 2026: release v0.5.0 (PR #15) installed on dev in
+  place of the copy from the first ZIP; both reports arrived.
+- First install on live, plan agreed 8 December 2026 (`docs/deploy.md`,
+  "First install on live"):
+  - to about 15 December: dev runs unattended; check that the daily report
+    arrives each morning around 08:00 on its own; Stage 2 checks with the
+    1–7 December monthly figures; no more manual monthly sends on dev;
+  - about 16–20 December, with the webservant's approval: install the
+    v0.5.0 release ZIP on live; one manual daily send, no manual monthly;
+  - 27 December: first scheduled monthly report on live (period 1–26
+    December); compare with dev's report from the same morning.
 - Decide whether the plugin should support WordPress's own update pull
   (`Update URI:` header plus a GitHub Releases update checker): automatic
   updates on dev, one-click Update Now on live. Needs a design §2/§7

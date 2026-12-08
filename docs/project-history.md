@@ -22,6 +22,14 @@
 - WordPress's automatic update pull (`Update URI:`) was looked at and is
   practical with this public repository, but needs plugin code and a
   design change; left as a todo.
+- PR #15 merged; tag `v0.5.0` made the first GitHub Release. Rob removed
+  the copy from the first ZIP on dev, installed the release ZIP, and sent
+  both reports. Two monthly sends on the same day confirmed the C.4
+  behavior: the first covered 1–7 December, the second reported no period.
+- Decided (Rob): dev runs for a few days before live. Live is to be
+  installed before 27 December so that day's scheduled run is the first
+  live monthly report (period 1–26 December), and the manual Monthly
+  button is not used on live (`docs/deploy.md`, "First install on live").
 
 ## 2026-12-04
 

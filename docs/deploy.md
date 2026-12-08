@@ -79,7 +79,9 @@ reuse a version number for different code.
 5. **Stage 2, dev.** Download the release ZIP and install it on
    <https://dev.shoalsaa.org> (below). Run the Stage 2 checks (design §8).
 6. **Live, by judgment.** Only when the webservant approves, install the
-   same release ZIP on <https://www.shoalsaa.org> the same way.
+   same release ZIP on <https://www.shoalsaa.org> the same way. Let dev
+   run unattended for a few days first, so the scheduled reports have been
+   seen to arrive on their own (see "First install on live" below).
 
 To try a branch on dev before merging, take the ZIP from that branch's CI
 run instead (Actions → the run → Artifacts). GitHub wraps artifacts in a
@@ -96,20 +98,58 @@ ZIP of their own: unzip the download once and upload the
    side. Check that the uploaded one is the release you mean, then click
    "Replace current with uploaded". The plugin stays active and keeps its
    settings and snapshots.
-4. Tools → Site Report shows the version; send both reports and check the
-   webservant inbox.
+4. Tools → Site Report shows the version. On dev, send both reports and
+   check the webservant inbox. On live, send only the daily report (see
+   below).
+
+**Manual monthly sends move the reporting period.** The monthly period runs
+from the date of the previous monthly report (the 1st of the month when
+there is none) to the day before the run, and a manual send counts as a
+monthly report (design C.4). A second monthly send on the same day
+therefore reports "Reporting period: none yet", and the next scheduled
+report covers only the days since the manual send. On live, do not press
+the manual Monthly button; leave the monthly report to its schedule (07:00
+on the last Sunday of the month). Manual daily sends are harmless.
 
 Do not delete the plugin to update it: deleting runs `uninstall.php`, which
 removes its settings and snapshots, and the next report starts from a new
 baseline. Deactivate and delete only to remove it for good.
 
-**One-time change on dev (December 2026).** The first ZIP Rob installed on
+**One-time change on dev (done 8 December 2026).** The first ZIP Rob installed on
 dev (version 0.5.0, before this change) had the folder `site-report-plugin/`,
 so dev has the plugin in `wp-content/plugins/site-report-plugin/`. A ZIP from the
 current script would install a second copy beside it. Before installing the
 next one on dev: deactivate the plugin, delete it (this clears its options
 and snapshots on dev, which is acceptable on a test site), then upload the
 new ZIP and activate. Live never had the old folder name.
+
+## First install on live (plan, December 2026)
+
+Agreed 8 December 2026: v0.5.0 runs on dev for a few days before it goes
+on live.
+
+1. **8 to about 15 December, dev.** Leave dev unattended. Check that the
+   daily report arrives each morning around 08:00 without being started by
+   hand; this shows WP-Cron runs on DreamHost with dev's light traffic. Do
+   the Stage 2 checks (design §8) with the 1–7 December figures from the
+   first monthly report sent on 8 December (also in Post SMTP's email log).
+   Avoid further manual monthly sends on dev, so the 27 December run
+   covers a useful period.
+2. **About 16 to 20 December, live.** If dev looks right and the webservant
+   approves, install the same v0.5.0 release ZIP on live. Send one manual
+   daily report; do not send a monthly one.
+3. **Sunday 27 December, 07:00.** The first scheduled monthly report on
+   live. With no earlier monthly report, its period is 1–26 December.
+   Burst and Cloudflare keep their own history, so those are real figures
+   for the whole period even though the plugin was installed mid-month.
+   The inventory has no earlier snapshot, so this run sets the baseline.
+   Compare it with the dev report from the same morning.
+4. **Sunday 31 January 2027.** The first monthly report with a period
+   between two scheduled runs (27 December 2026 – 30 January 2027).
+
+Live must be installed before 27 December for step 3. Installed later, the
+first scheduled monthly report on live is 31 January 2027 (period 1–30
+January).
 
 ## Automatic updates (not set up)
 
