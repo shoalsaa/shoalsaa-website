@@ -175,8 +175,8 @@ email delivery, and both email formats.
   dev.shoalsaa.org.
 - A dev-site test document when one is needed, for example
   `docs/dev-site-test.md`. Keep it outside `site-report-plugin/`, because
-  the deploy copies everything in that folder (except `README.md`) to the
-  site.
+  the packaging script puts everything in that folder (except `README.md`)
+  into the ZIP installed on the sites.
 
 ## Test it
 
@@ -185,8 +185,8 @@ open <http://localhost:8080>, activate the plugin, trigger both reports,
 verify scheduling and Mailpit delivery, report structure, warnings, and
 unavailable-data behavior. Do not treat local data as production data.
 
-**Stage 2 — staging:** only after Stage 1 passes, deploy to
-dev.shoalsaa.org (merge to `main`; see `docs/deploy.md`) and compare each data source and both emails against the
+**Stage 2 — staging:** only after Stage 1 passes, install the
+release ZIP on dev.shoalsaa.org (see `docs/deploy.md`) and compare each data source and both emails against the
 admin screens. Do not install on the live site without the webservant's
 explicit approval.
 Use `docker-compose.yml` as the source of truth for local test environment

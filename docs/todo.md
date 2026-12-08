@@ -10,6 +10,20 @@
 - Decide whether to reword design §5's "custom interval" (see
   `docs/claude-status.md`, 4 December 2026).
 
+## Packaging and installing
+
+- On dev: deactivate and delete the copy installed from the first ZIP
+  (folder `site-report-plugin/`), then install the first release ZIP
+  (folder `shoalsaa-site-report/`). See `docs/deploy.md`, "One-time change
+  on dev".
+- Tag `v0.5.0` on `main` after this change merges, to make the first
+  GitHub Release.
+- Decide whether the plugin should support WordPress's own update pull
+  (`Update URI:` header plus a GitHub Releases update checker): automatic
+  updates on dev, one-click Update Now on live. Needs a design §2/§7
+  change, because the plugin would then take part in updating itself
+  (`docs/deploy.md`, "Automatic updates").
+
 ## Cloudflare verification
 
 - Decided 2 December 2026: Option A (design Appendix C.1). The monthly run
@@ -22,14 +36,12 @@
 
 ## Confirm report data and behavior
 
-- Decide how the plugin reaches `test.shoalsaa.org`. The deploy workflow
-  (`docs/deploy.md`) targets only dev and live. Options: a third deploy
-  environment, or a manual upload of a release that has passed on dev.
+- Decide whether `test.shoalsaa.org` gets the plugin. If so, upload the
+  same release ZIP that passed on dev (`docs/deploy.md`).
 - After the first DreamHost import of www onto test or dev with the plugin
   installed: check that the report names the target site's own URL, and
   that it reports a copied snapshot as a new baseline (design C.5). On
-  dev, re-run the deploy workflow afterwards to restore the build under
-  test.
+  dev, upload the release ZIP under test again afterwards.
 
 - WPvivid and Burst sources were verified on the local restore of live data
   on 2 December 2026 (design Appendix C.2 and C.3). Re-check them against
@@ -59,8 +71,8 @@
   - discourage search engines (`wp option update blog_public 0`), because
     live allows indexing and the import copies that;
   - switch off the copied WPvivid backup schedule;
-  - on dev, re-run the deploy workflow to restore the plugin build under
-    test (design Appendix C.5).
+  - on dev, re-upload the release ZIP under test (design Appendix C.5);
+    WP-CLI can do it: `wp plugin install <release-zip-url> --force`.
 - Meanwhile, after each import check `blog_public` on test and dev by
   hand (Settings → Reading → "Discourage search engines").
 

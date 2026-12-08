@@ -7,6 +7,7 @@ District 1, Area 1 AA — shoalsaa.org
 15 November 2026 — Prepared for Rob, District 1 Web-Committee Chair
 20 November 2026 -- revised, eliminate phasing, implement as totally contained in the plugin,no inbound endpoints exposed to the outside world.
 27 November 2026 -- test target changed to <https://dev.shoalsaa.org> (replacing test.shoalsaa.org); plugin files reach it through the automated deploy in `docs/deploy.md`.
+8 December 2026 -- plugin files reach dev and live as a release ZIP uploaded by hand in WP Admin (`docs/deploy.md`); the SSH deploy workflow is removed.
 27 November 2026 -- no phase 2 plan, just a plugin for the website to generate 2 reports and email them on a schedule to <webservant@shoalsaa.org>
 27 November 2026 -- this document is now the build specification; monthly usage covers an exact reporting period; schedule times use the site time zone; "read-only" defined (§7); approvals belong to the webservant office; §2 Scope added.
 2 December 2026 -- Cloudflare usage to be built from daily figures (Rob's change). Code review of App for Cloudflare 1.10.1.2, Burst Statistics 3.7.5 and WPvivid 0.9.140 against the restored local copy of live data: Appendix C gives the verified data sources and the implementation design for all three. App for Cloudflare stores no analytics in WordPress, so the daily figures come from Cloudflare's own daily records (C.1; Option A confirmed by Rob the same day).
@@ -88,7 +89,7 @@ WP-Cron email from the plugin itself. The plugin should register its own WP-Cron
 
 - No secrets in code. The plugin ships with no passwords, keys, or tokens.
 
-- Local Docker first, then dev. All development and testing happens on the local Docker site, then dev.shoalsaa.org. Plugin files reach dev only through the automated deploy (`docs/deploy.md`) after CI passes. Nothing is installed on the live site until the webservant has tested it on dev and approved it.
+- Local Docker first, then dev. All development and testing happens on the local Docker site, then dev.shoalsaa.org. Plugin files reach dev only as a release ZIP built by CI and uploaded by hand in WP Admin (`docs/deploy.md`). Nothing is installed on the live site until the webservant has tested it on dev and approved it.
 
 - Code storage. The plugin source is district property. Its canonical home is the District 1 GitHub repository <https://github.com/shoalsaa/shoalsaa-website>.
 
@@ -98,10 +99,10 @@ Testing proceeds in two stages. Complete and pass Stage 1 before installing
 the plugin on `dev.shoalsaa.org`. The live site is not touched unless the
 webservant later explicitly approves it.
 
-Branching and merge: every green CI run on `main` deploys the plugin to dev,
-and CI does not run Stage 1. Develop on a branch, run Stage 1 from that
-branch, and merge to `main` only after Stage 1 passes (see
-`docs/deploy.md`, "Branching and merge").
+Branching and merge: CI does not run Stage 1. Develop on a branch, run
+Stage 1 from that branch, and merge to `main` only after Stage 1 passes;
+then tag a release, whose ZIP is what goes on dev (see `docs/deploy.md`,
+"Order of work").
 
 ### Stage 1 — local Docker site (basic integration)
 
@@ -128,8 +129,8 @@ Configure Post SMTP to deliver only to Mailpit.
 Proceed only after Stage 1 passes. Sign in as `districtone`; do not test on
 the live site.
 
-1. Merge the branch to `main` (only after Stage 1 passes); the deploy
-   workflow copies the plugin to dev once CI passes. Activate it in WP Admin. Confirm clean activation, Site Health,
+1. Merge the branch to `main` (only after Stage 1 passes), tag a release,
+   and upload the release ZIP in WP Admin (`docs/deploy.md`). Activate it. Confirm clean activation, Site Health,
    and debug log.
 2. Compare inventory, updates, Burst statistics, and WPvivid schedule/last/
    next-backup fields against the corresponding WordPress admin screens.
@@ -553,8 +554,8 @@ WP-Cron events. The plugin must cope with that:
 - **Plugin files follow live.** After an import, test and dev run whatever
   plugin version live has. Until the plugin is approved and installed on
   live, an import removes it from test or dev entirely, files and
-  options. On dev, re-run the latest deploy workflow on `main` after an
-  import to put the build under test back (`docs/deploy.md`). Settings
+  options. On dev, upload the release ZIP under test again after an
+  import to put it back (`docs/deploy.md`). Settings
   such as the recipient come across from live; that is intended.
 - **Copied data in other plugins.** After an import, test's and dev's Burst
   tables hold live's history up to the import date, so their Burst
@@ -567,7 +568,7 @@ WP-Cron events. The plugin must cope with that:
 
 - This document: `docs/site-report-plugin-design.md` in <https://github.com/shoalsaa/shoalsaa-website>.
 
-- Dev site: <https://dev.shoalsaa.org> (DreamHost-migrated copy of <www.shoalsaa.org>, behind Cloudflare), for changes that could break the site and for redesigns; refreshed from www with DreamHost's import when needed (C.5). Deploys: `.github/workflows/deploy.yml`, setup in `docs/deploy.md`.
+- Dev site: <https://dev.shoalsaa.org> (DreamHost-migrated copy of <www.shoalsaa.org>, behind Cloudflare), for changes that could break the site and for redesigns; refreshed from www with DreamHost's import when needed (C.5). Plugin installs: release ZIP uploaded in WP Admin, see `docs/deploy.md`.
 
 - Test site: <https://test.shoalsaa.org>, for small changes (a new or edited page). On 27 November 2026 dev replaced it as the plugin's test target and as the backup source for local restores, but it remains in use and runs the plugin like the other sites. Refreshed from www with DreamHost's import when needed (C.5).
 

@@ -28,8 +28,9 @@ checks do not validate production figures.
 
 ## Stage 2 — staging data verification
 
-After Stage 1 passes, merge to `main` so the deploy workflow copies the
-plugin to `dev.shoalsaa.org` (`docs/deploy.md`), then activate it there. Compare inventory,
+After Stage 1 passes, merge to `main`, tag a release, and upload the
+release ZIP to `dev.shoalsaa.org` in WP Admin (`docs/deploy.md`), then
+activate it there. Compare inventory,
 Burst, WPvivid, and Cloudflare data against their respective admin
 screens. Trigger both reports and verify their content and delivery. Do not
 install on the live site without Rob's explicit approval.
@@ -42,4 +43,15 @@ then integration checks are manual.
 `.github/workflows/ci.yml` runs on every push and pull request: PHP lint of
 the plugin files, the WordPress Coding Standards check (`composer lint`,
 rules in `phpcs.xml.dist`), the unit suite, and a boot check of the Docker
-stack.
+stack. It also builds the plugin ZIP with `site-report-plugin-to-zipfile.ps1`
+and installs it in that stack with `tests/integration/zip-install-check.php`,
+which uses WordPress's own upload installer (`Plugin_Upgrader`) and installs
+to a temporary folder, so nothing is activated and the mounted source is not
+touched. To run it on the local site:
+
+```powershell
+pwsh .\site-report-plugin-to-zipfile.ps1
+docker compose cp build/shoalsaa-site-report.zip wordpress:/tmp/shoalsaa-site-report.zip
+docker compose cp tests/integration/zip-install-check.php wordpress:/tmp/zip-install-check.php
+docker compose exec -T -u www-data wordpress php /tmp/zip-install-check.php /tmp/shoalsaa-site-report.zip
+```

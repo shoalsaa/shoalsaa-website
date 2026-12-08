@@ -1,8 +1,18 @@
 name: CI
 
+# Every push and pull request: lint, unit tests, and a build of the plugin
+# ZIP that is installed through WordPress's own upload installer in the
+# Docker stack. A pushed tag like v0.5.0 also publishes that ZIP as a GitHub
+# Release, which is what goes onto dev and then live by hand
+# (Plugins > Add Plugin > Upload Plugin). Nothing here touches any site.
+# See docs/deploy.md.
+
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   unit:
@@ -27,8 +37,14 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Build the plugin ZIP
+        id: package
+        shell: pwsh
+        run: ./site-report-plugin-to-zipfile.ps1
       - name: Start the local WordPress test stack
         run: docker compose up -d --build
       - name: Wait for WordPress
@@ -40,5 +56,47 @@ jobs:
             sleep 10
           done
           curl --fail --silent "${wordpress_url}/" >/dev/null
+      - name: Install the ZIP with WordPress's upload installer
+        run: |
+          docker compose cp build/shoalsaa-site-report.zip wordpress:/tmp/shoalsaa-site-report.zip
+          docker compose cp tests/integration/zip-install-check.php wordpress:/tmp/zip-install-check.php
+          docker compose exec -T -u www-data wordpress \
+            php /tmp/zip-install-check.php /tmp/shoalsaa-site-report.zip "${{ steps.package.outputs.version }}"
+      - name: Keep the ZIP with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: shoalsaa-site-report-${{ steps.package.outputs.version }}
+          path: build/shoalsaa-site-report.zip
+          if-no-files-found: error
       # A plugin smoke test (activation, cron events, both emails to Mailpit)
       # lands with the plugin code; see tests/README.md.
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [unit, integration]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.integration.outputs.version }}
+    steps:
+      - name: Check the tag matches the plugin version
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match plugin Version $VERSION (expected v$VERSION)."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: shoalsaa-site-report-${{ env.VERSION }}
+      - name: Publish the ZIP as a GitHub Release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" shoalsaa-site-report.zip --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" shoalsaa-site-report.zip --repo "$GITHUB_REPOSITORY" \
+              --title "ShoalsAA Site Report $VERSION" \
+              --notes "Install with WP Admin > Plugins > Add Plugin > Upload Plugin. Dev first, then live with the webservant's approval (docs/deploy.md)."
+          fi

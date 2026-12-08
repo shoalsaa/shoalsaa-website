@@ -18,7 +18,8 @@ itself. It holds:
   admin page and email delivery; the report sections come next. It sends a daily
   inventory email and a monthly plain-text status report to
   webservant@shoalsaa.org via WP-Cron and `wp_mail` (Post SMTP).
-- A local Docker WordPress test stack, CI, and a DreamHost deploy workflow.
+- A local Docker WordPress test stack, CI, and the script that packages the
+  plugin as a ZIP for upload in WP Admin (`site-report-plugin-to-zipfile.ps1`).
 
 Out of scope for the plugin: REST routes, WordPress Abilities, MCP Adapter,
 PDFs or attachments, and any writes outside its own options and cron events
@@ -29,13 +30,14 @@ PDFs or attachments, and any writes outside its own options and cron events
 | Path | Purpose |
 | --- | --- |
 | `docs/` | Design, `todo.md`, `project-history.md`, `deploy.md`, `claude-status.md` (review log of conflicting instructions). `docs/README.md` indexes it. `docs/archive/` is historical only. |
-| `site-report-plugin/` | Plugin source. Deployed as `wp-content/plugins/shoalsaa-site-report/`. |
+| `site-report-plugin/` | Plugin source. Installed as `wp-content/plugins/shoalsaa-site-report/` (the folder name inside the ZIP). |
+| `site-report-plugin-to-zipfile.ps1` | Builds `build/shoalsaa-site-report.zip` (PowerShell 7). `build/` is git-ignored. |
 | `local-model/` | Brief and prompt-chunking notes for building the plugin with a local model. |
 | `docker-compose.yml`, `docker/` | Local WordPress stack. Compose is the source of truth for ports, DB settings and test credentials. |
 | `readme-Docker.md` | Running, managing and restoring the local site (WPvivid restores). |
 | `docker/README.md` | Stage 1 plugin testing on the local site. `docker/restore-log.md` records each restore. |
-| `tests/` | PHPUnit + Brain Monkey unit tests and test-stage guidance (`tests/README.md`). |
-| `.github/workflows/` | `ci.yml` and `deploy.yml`. |
+| `tests/` | PHPUnit + Brain Monkey unit tests, the ZIP install check (`tests/integration/`), and test-stage guidance (`tests/README.md`). |
+| `.github/workflows/` | `ci.yml` (tests, ZIP build and install check, releases on `v*` tags). |
 
 ## Working environment
 
@@ -77,34 +79,31 @@ Only `site-report-plugin/` is linted. Real unit tests land with the plugin;
 `tests/Unit/SanityTest.php` only proves the harness runs.
 
 CI (`ci.yml`, every push and PR): PHP 8.4 syntax lint of plugin files, WPCS
-check, unit tests, and a boot check of the Docker stack.
+check, unit tests, a boot check of the Docker stack, and a build of the
+plugin ZIP that is installed there with WordPress's upload installer. A
+pushed `vX.Y.Z` tag matching the plugin's `Version:` also publishes the ZIP
+as a GitHub Release.
 
-## Workflow: test before merge
+## Workflow: test, release, install by hand
 
-A merge to `main` is a deploy: every green CI run on `main` copies the plugin
-to dev.shoalsaa.org. CI does not run Stage 1. So:
+Nothing deploys automatically; merging to `main` changes no site. See
+`docs/deploy.md`.
 
-1. Do plugin work on a branch, never directly on `main`.
+1. Do plugin work on a branch, never directly on `main`. Bump `Version:` and
+   `SHOALSAA_SITE_REPORT_VERSION` together.
 2. Run **Stage 1** on the local Docker site from that branch (activate the
    plugin, trigger both reports, check Mailpit, scheduling, warnings and
    unavailable-data handling; see `docker/README.md` and design doc §8).
-3. Merge through a pull request only after Stage 1 passes. The merge starts
-   **Stage 2** on dev (compare report data with the admin screens).
-4. Docs-only changes may merge without Stage 1; they deploy nothing.
+3. Merge through a pull request only after Stage 1 passes.
+4. Tag the merge commit `vX.Y.Z`; CI attaches `shoalsaa-site-report.zip` to
+   the GitHub Release.
+5. **Stage 2** on dev: upload that ZIP in WP Admin (Plugins → Add Plugin →
+   Upload Plugin; "Replace current with uploaded" for an update) and compare
+   report data with the admin screens.
+6. Docs-only changes may merge without Stage 1.
 
 Nothing goes on the live site without Rob's (the webservant's) explicit
-approval.
-
-## Deploy (DreamHost)
-
-`deploy.yml` rsyncs `site-report-plugin/` over SSH to DreamHost (sites sit
-behind Cloudflare). Details and one-time setup: `docs/deploy.md`.
-
-- **dev**: automatic after CI passes on `main`.
-- **live**: manual only (Actions → Deploy plugin → Run workflow → `live`),
-  from `main`, gated by a required reviewer.
-- It never activates the plugin; activation is manual in WP Admin. It does
-  nothing until `site-report-plugin/` has PHP files.
+approval; then the same release ZIP is uploaded to live the same way.
 
 ## Conventions
 
