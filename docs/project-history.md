@@ -1,5 +1,28 @@
 # Project history
 
+## 2026-12-08
+
+- Replaced the rsync-over-SSH deploy (`deploy.yml`, never set up) with
+  the ordinary WordPress route: a ZIP uploaded in WP Admin. Reasons (Rob):
+  the DreamHost SSH/SFTP setup was hard to follow, needed secrets, and a
+  successor is more likely to know Upload Plugin than GitHub deploy keys.
+  Rob wrote `site-report-plugin-to-zipfile.ps1`, uploaded its ZIP to dev,
+  activated it and sent both reports several times; they arrived at
+  webservant@shoalsaa.org with the expected content.
+- The ZIP's top folder is now `shoalsaa-site-report/` (it was
+  `site-report-plugin/`), matching the main file, the Docker mount and
+  the documented install path. WordPress uses that folder as the plugin's
+  identity, so it must never change again; dev needs a one-time delete and
+  reinstall.
+- CI builds the ZIP on every push, installs it in the Docker stack with
+  WordPress's upload installer (`tests/integration/zip-install-check.php`)
+  and, for a `vX.Y.Z` tag matching the plugin version, publishes it as a
+  GitHub Release. The release ZIP goes on dev, then on live after
+  approval. Merging to `main` no longer deploys anything.
+- WordPress's automatic update pull (`Update URI:`) was looked at and is
+  practical with this public repository, but needs plugin code and a
+  design change; left as a todo.
+
 ## 2026-12-04
 
 - PR #11: post-restore fixes (permalinks, `upload_path`, Kadence font cache)

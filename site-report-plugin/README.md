@@ -18,6 +18,7 @@ webservant has tested it on dev and approved it.
 | `uninstall.php` | Removes the plugin's own options (including snapshots) and cron events on delete. |
 | `readme.txt` | Installation and testing notes. |
 
-This README is not deployed (`deploy.yml` excludes it). See
+This README is not shipped (`site-report-plugin-to-zipfile.ps1` leaves it
+out of the ZIP). See
 `local-model/build-brief.md` for the build chunks, and `docker/README.md`
 for the local Docker test site.

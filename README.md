@@ -32,11 +32,14 @@ live site until it has been tested and approved.
 - `tests/` — PHPUnit + Brain Monkey unit tests (run `composer install`, then
   `vendor/bin/phpunit`) and the staged integration test guidance.
 - `.github/workflows/ci.yml` — CI: PHP lint, WordPress Coding Standards
-  check (`composer lint`), unit tests, and a boot check of the Docker stack
-  on every push and pull request.
-- `.github/workflows/deploy.yml` + `docs/deploy.md` — deploys the plugin to
-  DreamHost over SSH: dev automatically after CI passes on `main`, live only
-  by hand with approval. See `docs/deploy.md` for the one-time setup.
+  check (`composer lint`), unit tests, a boot check of the Docker stack, and
+  a build of the plugin ZIP installed there with WordPress's upload
+  installer, on every push and pull request. A `vX.Y.Z` tag publishes the
+  ZIP as a GitHub Release.
+- `site-report-plugin-to-zipfile.ps1` + `docs/deploy.md` — packages the
+  plugin as `build/shoalsaa-site-report.zip`, which is installed by hand in
+  WP Admin (Plugins → Add Plugin → Upload Plugin): dev first, live only with
+  the webservant's approval. No SSH or secrets.
 
 The plugin's reporting and delivery are self-contained. Earlier integration
 approaches (WordPress Abilities / MCP Adapter / REST routes) are deferred and
