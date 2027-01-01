@@ -17,12 +17,61 @@ defined( 'ABSPATH' ) || exit;
  *
  *     site_url, and the core, PHP and MySQL versions (strings)
  *     theme       name, version, parent_name, parent_version
- *     plugins     plugin file => name, version, active, auto_update
+ *     plugins     plugin file => name, version, active, auto_update,
+ *                 low_traffic (auto-updates confined to Burst's quiet window)
  *     mu_plugins  plugin file => name, version
  *     updates     checked (bool), core (list of versions),
  *                 plugins and themes (key => name, current, new)
  */
 class ShoalsAA_Site_Report_Inventory {
+
+	/**
+	 * Burst Statistics' main plugin file.
+	 */
+	const BURST_FILE = 'burst-statistics/burst.php';
+
+	/**
+	 * Plugins that Burst Statistics auto-updates in its low-traffic window.
+	 *
+	 * Burst's clock icon on the Plugins screen turns auto-updates on without
+	 * adding the plugin to WordPress's own list. Burst's site-wide schedule
+	 * setting instead moves WordPress's whole list into the window, and the
+	 * clock choices do not apply while it is on. Read from Burst 3.7.8
+	 * (Plugin_Updates::get_managed_plugins()).
+	 *
+	 * @param array $auto_update Plugin files in WordPress's auto-update list.
+	 * @return array Plugin files; empty when Burst is not active.
+	 */
+	public static function low_traffic_plugins( array $auto_update ) {
+		if ( ! is_plugin_active( self::BURST_FILE ) ) {
+			return array();
+		}
+
+		$settings = get_option( 'burst_options_settings', array() );
+
+		if ( is_array( $settings ) && isset( $settings['plugin_update_scheduling'] )
+			&& filter_var( $settings['plugin_update_scheduling'], FILTER_VALIDATE_BOOLEAN ) ) {
+			return $auto_update;
+		}
+
+		$managed = get_option( 'burst_low_traffic_auto_update_plugins', array() );
+
+		return is_array( $managed ) ? $managed : array();
+	}
+
+	/**
+	 * A plugin's auto-update state as the report prints it.
+	 *
+	 * @param array $plugin Plugin from the inventory.
+	 * @return string 'on', 'on (low-traffic)' or 'off'.
+	 */
+	private static function auto_update_label( array $plugin ) {
+		if ( ! $plugin['auto_update'] ) {
+			return 'off';
+		}
+
+		return empty( $plugin['low_traffic'] ) ? 'on' : 'on (low-traffic)';
+	}
 
 	/**
 	 * Collects the current inventory of this site.
@@ -41,6 +90,7 @@ class ShoalsAA_Site_Report_Inventory {
 
 		$all_plugins = get_plugins();
 		$auto_update = (array) get_option( 'auto_update_plugins', array() );
+		$low_traffic = self::low_traffic_plugins( $auto_update );
 		$plugins     = array();
 
 		foreach ( $all_plugins as $file => $data ) {
@@ -48,7 +98,8 @@ class ShoalsAA_Site_Report_Inventory {
 				'name'        => $data['Name'],
 				'version'     => $data['Version'],
 				'active'      => is_plugin_active( $file ),
-				'auto_update' => in_array( $file, $auto_update, true ),
+				'auto_update' => in_array( $file, $auto_update, true ) || in_array( $file, $low_traffic, true ),
+				'low_traffic' => in_array( $file, $low_traffic, true ),
 			);
 		}
 
@@ -173,7 +224,7 @@ class ShoalsAA_Site_Report_Inventory {
 				'  %s - %s, auto-update %s',
 				self::name_version( $plugin['name'], $plugin['version'] ),
 				$plugin['active'] ? 'active' : 'inactive',
-				$plugin['auto_update'] ? 'on' : 'off'
+				self::auto_update_label( $plugin )
 			);
 		}
 

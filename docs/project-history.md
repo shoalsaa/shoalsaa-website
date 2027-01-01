@@ -1,5 +1,18 @@
 # Project history
 
+## 2027-01-01
+
+- Live report listed one plugin as "auto-update off" although it was being
+  auto-updated. Cause: Burst Statistics (not WordPress core) added a clock
+  icon to the Plugins screen that auto-updates a plugin in the site's
+  quietest hours. Burst keeps those plugins in its own option and leaves
+  WordPress's `auto_update_plugins` list alone, and the report read only
+  that list. Found by reading Burst 3.7.8's code.
+- Version 0.5.1 also reads Burst's list while Burst is active, and prints
+  "auto-update on (low-traffic)". Burst's button text, "Disable low-traffic
+  auto-updates", names the action, not the state. Turning the clock off
+  does not turn WordPress's own auto-update on; check that link afterwards.
+
 ## 2026-12-08
 
 - Replaced the rsync-over-SSH deploy (`deploy.yml`, never set up) with

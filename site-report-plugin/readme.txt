@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -98,6 +98,12 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.5.1 =
+* Fix: a plugin auto-updated through Burst Statistics' low-traffic clock
+  was listed as "auto-update off". It is now "auto-update on
+  (low-traffic)", as is every auto-updated plugin while Burst's site-wide
+  quiet-period schedule is on.
 
 = 0.5.0 =
 * Aligned with design Appendix C: WPvivid's last backup read with a plain

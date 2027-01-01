@@ -12,6 +12,11 @@
 
 ## Packaging and installing
 
+- Release 0.5.1 (low-traffic auto-update fix, branch
+  `fix/burst-low-traffic-auto-update`): Stage 1, merge, tag `v0.5.1`,
+  Stage 2 on dev, then live with the webservant's approval. In Stage 1 and
+  2, turn on Burst's clock for a plugin whose WordPress auto-update is off
+  and check that the daily report says "auto-update on (low-traffic)".
 - Done 8 December 2026: release v0.5.0 (PR #15) installed on dev in
   place of the copy from the first ZIP; both reports arrived.
 - First install on live, plan agreed 8 December 2026 (`docs/deploy.md`,
