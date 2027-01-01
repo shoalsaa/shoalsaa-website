@@ -25,7 +25,7 @@ live site until it has been tested and approved.
 - `local-model/build-brief.md` — the brief for building the plugin with a
   local model; `local-model/prompt-chunking.md` covers how to feed it in parts.
 - `docker-compose.yml` + `docker/` — authoritative local WordPress test
-  environment (WordPress 7.1.5, PHP 8.4.27, MySQL 8.4.11, Mailpit v1.34.0),
+  environment (WordPress 7.2, PHP 8.4.29, MySQL 8.4.13, Mailpit v1.34.0),
   including its ports and test-only database configuration. Start it with
   `docker compose up -d --build`. See `docker/README.md` for plugin testing
   and `readme-Docker.md` for running, managing and restoring the local site.

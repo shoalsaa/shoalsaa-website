@@ -54,9 +54,9 @@ Every item below is data the reports are expected to contain is read from inside
 | Data the reports need | WordPress source | Notes |
 | --- | --- | --- |
 | Site identity (site URL) | home_url() / site_url() | Printed at the top of every report, so the recipient can tell which site sent it. Live site: <https://www.shoalsaa.org>. |
-| WordPress version | get_bloginfo('version') | Currently 7.1.5. |
-| PHP version | phpversion() | Currently 8.4.27. |
-| MySQL / server version | $wpdb->db_version() | Currently 8.4.11. |
+| WordPress version | get_bloginfo('version') | Currently 7.2. |
+| PHP version | phpversion() | Currently 8.4.29. |
+| MySQL / server version | $wpdb->db_version() | Currently 8.4.13. |
 | Active theme and version; for a child theme, its parent theme and version too | wp_get_theme(); wp_get_theme()->parent() for the parent (false when the theme has no parent) | Currently the Kadence Child 1.0.0 theme, an empty pass-through kept for any site-specific theme code. For a child theme the report names both, e.g. "Kadence Child Version 1.0.0 using Kadence Version x.y.z", so parent theme updates show up; a theme without a parent is reported by its own name and version. Parent version still to be read on dev. Added at Rob's request, 5 Dec 2026 (PR #9 review). |
 | All plugins: name, version, active/inactive, auto-update status | get_plugins(), is_plugin_active(), 'auto_update_plugins' option; get_mu_plugins() for must-use | 14 regular plugins (13 active, 1 inactive) plus must-use Burst REST API Optimizer 1.3.0, as of 15 Nov 2026. |
 | Updates pending (core, plugins, themes) | wp_get_update_data() / update transients | Counts and available versions; empty when nothing is pending. |

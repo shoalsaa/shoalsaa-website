@@ -7,13 +7,13 @@ record").
 
 ## Files and behavior
 
-- `docker-compose.yml` runs MySQL 8.4.11, WordPress, and Mailpit v1.34.0.
+- `docker-compose.yml` runs MySQL 8.4.13, WordPress, and Mailpit v1.34.0.
   It is the source of truth for ports, database settings and the local-only
   credentials.
 - WordPress is available at `http://localhost:8080`.
 - Mailpit's web inbox is available at `http://localhost:8025`; SMTP inside
   the Compose network is `mailpit:1025`.
-- `docker/Dockerfile` combines WordPress 7.1.5 core with PHP 8.4.27 Apache
+- `docker/Dockerfile` combines WordPress 7.2 core with PHP 8.4.29 Apache
   and the required PHP extensions.
 - `docker/wordpress-entrypoint.sh` fills an empty persistent volume with the
   pinned core and the local `wp-config.php`, and on a fresh database
