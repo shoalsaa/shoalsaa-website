@@ -4,7 +4,7 @@
 # WordPress: http://localhost:8080 | Mailpit UI: http://localhost:8025
 services:
   db:
-    image: mysql:8.4.11
+    image: mysql:8.4.13
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: wordpress
@@ -20,7 +20,7 @@ services:
       retries: 20
 
   wordpress:
-    image: shoalsaa-wordpress:7.1.5-php8.4
+    image: shoalsaa-wordpress:7.2-php8.4
     build:
       context: ./docker
       dockerfile: Dockerfile

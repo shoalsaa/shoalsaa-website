@@ -2,10 +2,10 @@
 
 A throwaway copy of WordPress on your own machine for basic integration
 testing of the site-report plugin before it is deployed to dev.shoalsaa.org,
-without touching dev or the live site. The stack pins WordPress 7.1.5,
-PHP 8.4.27 (matching the live site; set in `docker/Dockerfile`), MySQL
-8.4.11 and Mailpit v1.34.0. When the live site's PHP or MySQL version moves,
-update the pins to match. The MySQL image matches upstream 8.4.11; its
+without touching dev or the live site. The stack pins WordPress 7.2,
+PHP 8.4.29 (matching the live site; set in `docker/Dockerfile`), MySQL
+8.4.13 and Mailpit v1.34.0. When the live site's PHP or MySQL version moves,
+update the pins to match. The MySQL image matches upstream 8.4.13; its
 Ubuntu package build suffix on the live site is distribution-specific.
 
 The root `docker-compose.yml` is the authoritative source for the local
@@ -82,6 +82,11 @@ This is Stage 1 of the testing plan. Complete it before Stage 2 on
   working as expected" is deliberate (Webcraftic Updates Manager blocks all
   updates on the district sites, including minor core updates), and the
   no-HTTPS, caching and inactive plugin/theme notices are normal locally.
+- Changing the WordPress pin does not update an existing local site: core
+  lives in the `wordpress_data` volume, which the image fills only when it is
+  empty. Update WordPress and the plugins in the local WP Admin; `docker
+  compose up -d --build` applies the PHP and MySQL pins. Dump the database
+  first.
 - Stop with `docker compose down`. Add `-v` to wipe the database and start
   completely fresh: `docker compose down -v`. ASK for permission before doing this.
 - Nothing here talks to shoalsaa.org, dev.shoalsaa.org, or DreamHost directly.

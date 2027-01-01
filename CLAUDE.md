@@ -57,7 +57,7 @@ docker compose down            # stop
 
 - WordPress: <http://localhost:8080> (admin `districtone`, local-only password
   in `docker-compose.yml`). Mailpit inbox: <http://localhost:8025>.
-- Pinned: WordPress 7.1.5, PHP 8.4.27, MySQL 8.4.11, Mailpit v1.34.0. Keep pins
+- Pinned: WordPress 7.2, PHP 8.4.29, MySQL 8.4.13, Mailpit v1.34.0. Keep pins
   in step with the live site.
 - `site-report-plugin/` is mounted into the container, so edits are live.
 - For email tests, set Post SMTP to host `mailpit`, port `1025`, no auth/TLS.
