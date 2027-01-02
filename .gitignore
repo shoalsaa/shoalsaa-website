@@ -7,3 +7,4 @@ Thumbs.db
 /.phpunit.cache/
 /build/
 /*.zip
+docs/LICENSE
