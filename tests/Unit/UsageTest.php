@@ -232,6 +232,6 @@ final class UsageTest extends TestCase
             ['Reporting period: Sun 29 Nov 2026 to Sat 26 Dec 2026 (28 days, site time zone)'],
             ShoalsAA_Site_Report_Usage::format_period($period, false)
         );
-        $this->assertStringContainsString('starts today', ShoalsAA_Site_Report_Usage::format_period($period, true)[1]);
+        $this->assertStringContainsString('does not change the next scheduled', ShoalsAA_Site_Report_Usage::format_period($period, true)[1]);
     }
 }

@@ -1,5 +1,16 @@
 # Project history
 
+## 2027-01-02
+
+- Rob asked whether a report sent with the admin button resets the change
+  baseline. It did, by design (§4, C.4): a manual daily send hid earlier
+  changes from the next scheduled daily report, and a manual monthly send
+  also moved the start of the next reporting period. The daily and monthly
+  baselines were always separate, and no Burst or Cloudflare data was lost.
+- Version 0.5.2 changes the design: only scheduled reports save a snapshot.
+  Manual reports compare with the last scheduled report and say that
+  scheduled reports are not affected.
+
 ## 2027-01-01
 
 - Live report listed one plugin as "auto-update off" although it was being

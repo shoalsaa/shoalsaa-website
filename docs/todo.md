@@ -12,6 +12,12 @@
 
 ## Packaging and installing
 
+- Release 0.5.2 (manual sends keep the baseline, branch
+  `fix/manual-send-keeps-baseline`; includes 0.5.1): Stage 1, merge, tag
+  `v0.5.2`, Stage 2 on dev, then live with the webservant's approval. Check
+  that two manual sends in a row list the same changes, and that the next
+  scheduled report lists them too.
+
 - Release 0.5.1 (low-traffic auto-update fix, branch
   `fix/burst-low-traffic-auto-update`): Stage 1, merge, tag `v0.5.1`,
   Stage 2 on dev, then live with the webservant's approval. In Stage 1 and

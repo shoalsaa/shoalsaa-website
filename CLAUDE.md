@@ -103,10 +103,11 @@ Nothing deploys automatically; merging to `main` changes no site. See
 6. Docs-only changes may merge without Stage 1.
 
 Nothing goes on the live site without Rob's (the webservant's) explicit
-approval; then the same release ZIP is uploaded to live the same way. On
-live, never use the manual Monthly button: a manual send moves the start of
-the next reporting period (`docs/deploy.md`, which also holds the December
-2026 plan for the first live install).
+approval; then the same release ZIP is uploaded to live the same way. From
+0.5.2, manual sends never change the next scheduled report. While live runs
+an older version, do not use the manual Monthly button there
+(`docs/deploy.md`, which also holds the December 2026 plan for the first
+live install).
 
 ## Conventions
 

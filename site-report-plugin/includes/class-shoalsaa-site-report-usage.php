@@ -14,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Reporting period (C.4): whole days in the site time zone, from the local
  * date of the previous monthly snapshot (or the 1st of the month when there
- * is none) through the day before this run. A manual monthly run replaces
- * the monthly snapshot too, so it also moves the next period's start.
+ * is none) through the day before this run. A manual monthly run does not
+ * replace the monthly snapshot, so it never moves the next period's start.
  *
  * Burst (C.2): its own Statistics_Data class, the code behind its
  * statistics page, for 00:00:00 to 23:59:59 in the site time zone.
@@ -299,7 +299,7 @@ class ShoalsAA_Site_Report_Usage {
 	 */
 	public static function format_period( array $period, $manual ) {
 		if ( $period['empty'] ) {
-			$lines = array( 'Reporting period: none yet (the previous monthly report ran today).' );
+			$lines = array( 'Reporting period: none yet (the previous scheduled monthly report ran today).' );
 		} else {
 			$lines = array(
 				sprintf(
@@ -312,7 +312,7 @@ class ShoalsAA_Site_Report_Usage {
 		}
 
 		if ( $manual ) {
-			$lines[] = "A manual send replaces the monthly snapshot, so the next monthly report's period starts today.";
+			$lines[] = "A manual send does not change the next scheduled monthly report's period.";
 		}
 
 		return $lines;

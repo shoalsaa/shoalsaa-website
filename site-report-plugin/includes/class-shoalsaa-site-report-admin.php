@@ -116,7 +116,7 @@ class ShoalsAA_Site_Report_Admin {
 			<p><?php esc_html_e( 'The monthly report runs only on the last Sunday of the month. Times use the site time zone. WP-Cron runs an event at the first site visit after it falls due, so a report can arrive late.', 'shoalsaa-site-report' ); ?></p>
 
 			<h2><?php esc_html_e( 'Send a report now', 'shoalsaa-site-report' ); ?></h2>
-			<p><?php esc_html_e( 'For development and testing. The report is emailed straight away and the schedule does not change.', 'shoalsaa-site-report' ); ?></p>
+			<p><?php esc_html_e( 'The report is emailed straight away and lists changes since the last scheduled report. The schedule and the next scheduled report are not affected.', 'shoalsaa-site-report' ); ?></p>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::RUN_ACTION ); ?>">

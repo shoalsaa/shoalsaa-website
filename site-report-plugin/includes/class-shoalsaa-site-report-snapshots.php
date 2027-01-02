@@ -10,9 +10,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Two snapshots, each in its own option (design §4): the daily report
  * compares against the daily snapshot and the monthly report against the
- * monthly one. Each report replaces only its own snapshot, so the daily run
- * never touches the monthly snapshot and the monthly report covers the whole
- * month.
+ * monthly one. Each scheduled report replaces only its own snapshot, so the
+ * daily run never touches the monthly snapshot and the monthly report covers
+ * the whole month. Manual reports read the snapshots but never replace them.
  *
  * A snapshot is an array: site_url (the site that saved it), taken_at
  * (Unix timestamp) and inventory (the inventory without pending updates).
@@ -186,20 +186,27 @@ class ShoalsAA_Site_Report_Snapshots {
 	 * @param string[]|null          $changes     Lines from diff(), or null when there was no usable earlier snapshot.
 	 * @param DateTimeImmutable|null $since       When the earlier snapshot was taken, in the site time zone.
 	 * @param string                 $copied_from Site URL of a snapshot copied from another site, or ''.
+	 * @param bool                   $manual      Whether the report was started from the admin page, so no snapshot is saved.
 	 * @return string[] Lines of text.
 	 */
-	public static function format_changes( $kind, $changes, $since, $copied_from = '' ) {
+	public static function format_changes( $kind, $changes, $since, $copied_from = '', $manual = false ) {
+		$next = sprintf( 'The next scheduled %s report will save a new baseline.', $kind );
+
 		if ( '' !== $copied_from ) {
 			return array(
 				'CHANGES',
-				sprintf( 'The saved %s snapshot came from %s (this site was copied from it); a new baseline has been saved.', $kind, $copied_from ),
+				$manual
+					? sprintf( 'The saved %s snapshot came from %s (this site was copied from it). %s', $kind, $copied_from, $next )
+					: sprintf( 'The saved %s snapshot came from %s (this site was copied from it); a new baseline has been saved.', $kind, $copied_from ),
 			);
 		}
 
 		if ( null === $changes || null === $since ) {
 			return array(
 				'CHANGES',
-				sprintf( 'No earlier %s snapshot was available. This report saves the baseline for the next one.', $kind ),
+				$manual
+					? sprintf( 'No earlier %s snapshot was available. %s', $kind, $next )
+					: sprintf( 'No earlier %s snapshot was available. This report saves the baseline for the next one.', $kind ),
 			);
 		}
 

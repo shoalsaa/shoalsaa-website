@@ -62,7 +62,7 @@ Every item below is data the reports are expected to contain is read from inside
 | Updates pending (core, plugins, themes) | wp_get_update_data() / update transients | Counts and available versions; empty when nothing is pending. |
 | Burst usage (visitors, pageviews, sessions, top pages, date range) | Burst's own PHP query class, `\Burst\Admin\Statistics\Statistics_Data` (`get_data()` and `get_datatables_data()`) — verified 2 Dec 2026, design in Appendix C.2 | Burst 3.7.5. Run against the restored live data, this class gives exactly the figures recorded from Burst's screens (16 Oct–14 Nov 2026: 346 visitors, 897 pageviews — the "Last 30 days" widget reading in Appendix A). No hand-written SQL against Burst tables. Re-check on dev in Stage 2. |
 | WPvivid backup status (version, schedule, last/next backup, last result) | WP-Cron event `wpvivid_main_schedule_event`, option `wpvivid_schedule_setting`, WPvivid's own table `{base_prefix}wpvivid_options` (row `wpvivid_last_msg`), option `wpvivid_backup_reports` — verified 2 Dec 2026, design in Appendix C.3 | WPvivid 0.9.140. Backup Schedule is Enabled; server time, recurrence, last backup 13 Nov 2026 14:50 UTC (Succeeded), and next backup Monday 30 Nov 2026 00:02 UTC are included in both reports without archive or restore verification. A failed last result is prominent notification in the daily report and remains in the monthly report. A disabled schedule is labeled WARNING in both reports. WPvivid's screens show times in UTC; the reports show site time with UTC in brackets. Re-check on dev in Stage 2. |
-| Changes since last report (version moves, plugins added/removed) | Two plugin-kept snapshots (WordPress options): a daily snapshot and a monthly snapshot | The daily report diffs against the daily snapshot, then replaces it. The monthly report diffs against the monthly snapshot (saved by the previous monthly report), then replaces it; the daily run never touches the monthly snapshot, so the monthly diff covers the whole month. When a snapshot does not exist yet (first run), or was copied from another site by a DreamHost import (Appendix C.5), the report says no earlier snapshot was available and saves the baseline. A manual (admin-button) run uses the same snapshot as its scheduled report. This replaces the external changes log for version changes. |
+| Changes since last report (version moves, plugins added/removed) | Two plugin-kept snapshots (WordPress options): a daily snapshot and a monthly snapshot | The daily report diffs against the daily snapshot, then replaces it. The monthly report diffs against the monthly snapshot (saved by the previous monthly report), then replaces it; the daily run never touches the monthly snapshot, so the monthly diff covers the whole month. When a snapshot does not exist yet (first run), or was copied from another site by a DreamHost import (Appendix C.5), the report says no earlier snapshot was available and saves the baseline. A manual (admin-button) run compares with the same snapshot as its scheduled report but never saves or replaces it (changed 2 January 2027). This replaces the external changes log for version changes. |
 | Cloudflare usage (Unique visitors, Total requests, Percent cached, Data served, Data cached, Threats) | Cloudflare's daily analytics records (GraphQL `httpRequests1dGroups`), read with the zone ID and API token that App for Cloudflare stores in the `app_for_cf` option — design in Appendix C.1. **App for Cloudflare stores no snapshots or statistics in the WordPress database** (verified in its code and in the restored live database, 2 Dec 2026). | Daily figures summed over the days of the reporting period; unique visitors are taken from Cloudflare's period total, because daily uniques cannot be added together. The report states how many days Cloudflare returned out of how many in the period. Figures cover every proxied hostname in the zone (www, dev, test), not just the reporting site. Replaces Rob's earlier 2 Dec 2026 wording ("App for Cloudflare stored snapshots"); Option A confirmed by Rob 2 Dec 2026 (C.1). |
 
 ## 5. Scheduling
@@ -525,10 +525,10 @@ for this check.
   run date (exclusive), counted in UTC days (C.1).
 - Example: runs on Sun 29 Nov and Sun 27 Dec 2026 give the period
   29 Nov – 26 Dec 2026, and the next period starts on 27 Dec.
-- A manual monthly run from the admin button replaces the monthly
-  snapshot, like a scheduled run (§4), so it also moves the next period's
-  start. During testing on dev, expect the next scheduled report to cover
-  the days since the last button press.
+- A manual monthly run from the admin button covers the period from the
+  previous scheduled run to yesterday. It does not replace the monthly
+  snapshot (§4), so it never moves the next period's start (changed
+  2 January 2027; before version 0.5.2 it did).
 
 ### C.5 Sites refreshed from live (DreamHost import)
 
@@ -542,7 +542,8 @@ WP-Cron events. The plugin must cope with that:
   current `home_url()`. If they differ, the snapshot was copied from
   another site. Treat it as missing: the report says "The saved snapshot
   came from <https://www.shoalsaa.org> (this site was copied from it); a
-  new baseline has been saved." It shows no changes list, and the monthly
+  new baseline has been saved." (A manual run says the next scheduled
+  report will save it.) It shows no changes list, and the monthly
   period starts on the 1st of the month (C.4). Without this check, the
   first test or dev report after an import would list differences from
   live as changes on test.
