@@ -98,18 +98,16 @@ ZIP of their own: unzip the download once and upload the
    side. Check that the uploaded one is the release you mean, then click
    "Replace current with uploaded". The plugin stays active and keeps its
    settings and snapshots.
-4. Tools → Site Report shows the version. On dev, send both reports and
-   check the webservant inbox. On live, send only the daily report (see
-   below).
+4. Tools → Site Report shows the version. Send both reports and check the
+   webservant inbox. On live, do not use the Monthly button until 0.5.2 or
+   later is installed (see below).
 
-**Manual monthly sends move the reporting period.** The monthly period runs
-from the date of the previous monthly report (the 1st of the month when
-there is none) to the day before the run, and a manual send counts as a
-monthly report (design C.4). A second monthly send on the same day
-therefore reports "Reporting period: none yet", and the next scheduled
-report covers only the days since the manual send. On live, do not press
-the manual Monthly button; leave the monthly report to its schedule (07:00
-on the last Sunday of the month). Manual daily sends are harmless.
+**Manual sends and the next scheduled report.** From version 0.5.2, reports
+sent with the buttons never change what the next scheduled report covers
+(design §4 and C.4). In 0.5.1 and earlier, a manual send counted as a
+report: a manual daily send hid earlier changes from the next daily report,
+and a manual monthly send cut short the next monthly period. While an older
+version is on live, do not press the manual Monthly button there.
 
 Do not delete the plugin to update it: deleting runs `uninstall.php`, which
 removes its settings and snapshots, and the next report starts from a new

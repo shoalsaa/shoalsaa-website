@@ -148,6 +148,18 @@ final class SnapshotsTest extends TestCase
         );
     }
 
+    public function test_manual_changes_section_does_not_claim_to_save_a_baseline(): void
+    {
+        $this->assertSame(
+            'No earlier daily snapshot was available. The next scheduled daily report will save a new baseline.',
+            ShoalsAA_Site_Report_Snapshots::format_changes('daily', null, null, '', true)[1]
+        );
+        $this->assertSame(
+            'The saved monthly snapshot came from https://www.shoalsaa.org (this site was copied from it). The next scheduled monthly report will save a new baseline.',
+            ShoalsAA_Site_Report_Snapshots::format_changes('monthly', null, null, 'https://www.shoalsaa.org', true)[1]
+        );
+    }
+
     public function test_get_fills_site_url_for_older_snapshots(): void
     {
         Functions\when('get_option')->justReturn(['taken_at' => 5, 'inventory' => ['site_url' => 'https://dev.shoalsaa.org']]);

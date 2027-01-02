@@ -2,7 +2,7 @@
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 8.4
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: MIT
 
 Emails a daily inventory and a monthly status report for this site to the district webservant.
@@ -42,8 +42,10 @@ What the reports contain (design docs/site-report-plugin-design.md, §1,
 
 Reporting period: whole days in the site time zone, from the date of the
 previous monthly snapshot (the 1st of the month when there is none) to the
-day before the run. A manual monthly send replaces the monthly snapshot,
-so it also moves the next period's start.
+day before the run.
+
+Reports sent with the buttons compare with the same snapshots but never
+replace them, so they do not change what the next scheduled report covers.
 
 Units and times: data sizes are binary units (1 GB = 1024³ bytes).
 WPvivid times are shown in site time with UTC in brackets, because
@@ -82,11 +84,12 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    (http://localhost:8025), starting with the local site URL. Compare the
    inventory and pending updates with Plugins, Themes and Dashboard →
    Updates.
-4. The first run of each report says no earlier snapshot was available.
-   Send it again: the changes section should say "None." Change something
-   (update or deactivate a plugin) and send the daily report: the change is
-   listed there, and the monthly report still compares with its own
-   snapshot.
+4. Before any scheduled run, a manual report says no earlier snapshot was
+   available, and says so again when sent twice. Run the daily cron event
+   (for example with WP Crontrol) to save the daily baseline. Change
+   something (update or deactivate a plugin) and send the daily report
+   twice: both emails list the change. Run the daily cron event: it lists
+   the change too, and a manual daily report after it says "None."
 5. Compare the BACKUPS block with WPvivid Backup → Backup & Restore
    (WPvivid shows UTC; the report shows site time with UTC in brackets).
    The local copy's schedule is off, so a disabled-schedule WARNING must
@@ -98,6 +101,12 @@ Stage 1 runs on the local Docker site with Post SMTP sending to Mailpit
    example with WP Crontrol).
 
 == Changelog ==
+
+= 0.5.2 =
+* Fix: a report sent with the admin page buttons replaced the snapshot, so
+  the next scheduled report left out earlier changes, and a manual monthly
+  report cut short the next reporting period. Only scheduled reports now
+  replace the snapshots.
 
 = 0.5.1 =
 * Fix: a plugin auto-updated through Burst Statistics' low-traffic clock

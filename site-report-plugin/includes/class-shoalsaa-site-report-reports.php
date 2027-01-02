@@ -38,10 +38,11 @@ class ShoalsAA_Site_Report_Reports {
 	}
 
 	/**
-	 * Builds one report for this site and sends it. The report's snapshot is
-	 * replaced only after the email is accepted, so a failed send does not
-	 * lose the changes it should have reported. A manual run uses and
-	 * replaces the same snapshot as the scheduled report (design §4 and C.4).
+	 * Builds one report for this site and sends it. A scheduled report's
+	 * snapshot is replaced only after the email is accepted, so a failed send
+	 * does not lose the changes it should have reported. A manual run compares
+	 * with the same snapshot but never replaces it, so the next scheduled
+	 * report still covers its whole period (design §4 and C.4).
 	 *
 	 * @param string $kind   'daily' or 'monthly'.
 	 * @param string $title  Report title.
@@ -88,7 +89,7 @@ class ShoalsAA_Site_Report_Reports {
 		}
 
 		$sections[] = ShoalsAA_Site_Report_Inventory::format_inventory( $inventory );
-		$sections[] = ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since, $copied_from );
+		$sections[] = ShoalsAA_Site_Report_Snapshots::format_changes( $kind, $changes, $since, $copied_from, $manual );
 		$sections[] = ShoalsAA_Site_Report_Inventory::format_updates( $inventory['updates'] );
 		$sections[] = ShoalsAA_Site_Report_Backup::format( $backup, $now->getTimezone() );
 
@@ -96,7 +97,7 @@ class ShoalsAA_Site_Report_Reports {
 		$body     = self::build_body( $title, $site_url, $now, $manual, $sections );
 		$sent     = ShoalsAA_Site_Report_Mailer::send( self::build_subject( $title, $site_url ), $body );
 
-		if ( $sent ) {
+		if ( $sent && ! $manual ) {
 			ShoalsAA_Site_Report_Snapshots::save( $kind, $inventory, $now->getTimestamp() );
 		}
 
@@ -140,7 +141,7 @@ class ShoalsAA_Site_Report_Reports {
 		);
 
 		if ( $manual ) {
-			$lines[] = 'Started manually from the admin page.';
+			$lines[] = 'Started manually from the admin page. Scheduled reports are not affected.';
 		}
 
 		foreach ( $sections as $section ) {
